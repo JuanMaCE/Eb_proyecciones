@@ -1,9 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { type Cancion, textoDeTonos } from './datos';
+import type { Cancion } from './datos';
 import { franja } from './estilos';
 import { Icono, TRAZOS } from './iconos';
+import { TonosDeFila } from './tonos';
 
 export const fechaLarga = (iso: string): string =>
   new Intl.DateTimeFormat('es', {
@@ -144,9 +145,7 @@ export function ListaDelDia(props: Props) {
                     className="size-2 rounded-full bg-vivo ring-2 ring-costura/50"
                   />
                 )}
-                <span className="min-w-6 shrink-0 text-right text-sm font-semibold whitespace-nowrap opacity-80">
-                  {textoDeTonos(cancion.tonos)}
-                </span>
+                <TonosDeFila cancion={cancion} />
               </button>
             </li>
           );

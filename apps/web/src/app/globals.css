@@ -13,6 +13,9 @@
   --color-zafiro-claro: #3b6ee8;
   --color-celeste: #b9d0ff;
   --color-aviso: #ffa198;
+  /* Tono de la canción según la voz que dirige. */
+  --color-mujer: #ffb3dc;
+  --color-hombre: #8fd3ff;
   --ease-suave: cubic-bezier(0.23, 1, 0.32, 1);
   --color-tinta: #f5f7fc;
   --color-tenue: #afc3e8;

@@ -25,6 +25,8 @@ export class ExportarCanciones implements CasoDeUso<string[], ArchivoDeCanciones
           autor: d.autor,
           coautores: d.coautores,
           tonos: d.tonos,
+          tonoMujer: d.tonoMujer ?? undefined,
+          tonoHombre: d.tonoHombre ?? undefined,
           tempo: d.tempo ?? undefined,
           youtube: d.youtube ?? undefined,
           letra: d.letraTexto,

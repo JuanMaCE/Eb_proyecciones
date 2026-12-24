@@ -10,6 +10,7 @@ import { EliminarCancion } from './eliminar-cancion';
 import { Escena } from './escena';
 import { enviarJson } from './pedir';
 import { useFondos } from './use-fondos';
+import { ORDEN_DE_VOCES, VOCES } from './tonos';
 import { interpretarLetra } from './interpretar-letra';
 
 export interface CancionEditable {
@@ -17,6 +18,8 @@ export interface CancionEditable {
   autor: string;
   invitados: string;
   tonos: string[];
+  tonoMujer: string;
+  tonoHombre: string;
   tempo: string;
   youtube: string;
   fondo: string;
@@ -28,6 +31,8 @@ const VACIA: CancionEditable = {
   autor: '',
   invitados: '',
   tonos: [],
+  tonoMujer: '',
+  tonoHombre: '',
   tempo: '',
   youtube: '',
   fondo: '',
@@ -49,6 +54,8 @@ const paraGuardar = (c: CancionEditable) => ({
     .filter(Boolean),
   letra: c.letra,
   tonos: c.tonos,
+  tonoMujer: c.tonoMujer || undefined,
+  tonoHombre: c.tonoHombre || undefined,
   tempo: c.tempo ? Number(c.tempo) : undefined,
   youtube: c.youtube.trim() || undefined,
   fondo: c.fondo || undefined,
@@ -182,22 +189,28 @@ export function EditorDeCancion({ id, inicial }: { id?: string; inicial?: Cancio
                 className={`${estiloCampo}`}
               >
                 <option value="">{n === 0 || tono ? 'Sin tono' : 'Otro'}</option>
-                {['', 'm'].map((modo) => (
-                  <optgroup key={modo} label={modo ? 'Menores' : 'Mayores'}>
-                    {NOTAS.map((nota) => nota + modo).map((opcion) => (
-                      <option
-                        key={opcion}
-                        disabled={opcion !== tono && cancion.tonos.includes(opcion)}
-                      >
-                        {opcion}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
+                <OpcionesDeTono
+                  bloqueada={(opcion) => opcion !== tono && cancion.tonos.includes(opcion)}
+                />
               </select>
             ))}
           </div>
         </fieldset>
+        <div className="grid grid-cols-2 gap-2">
+          {ORDEN_DE_VOCES.map((campo) => (
+            <label key={campo} className="block text-sm text-tenue">
+              <span className={VOCES[campo].color}>Tono {VOCES[campo].nombre.toLowerCase()}</span>
+              <select
+                value={cancion[campo]}
+                onChange={(e) => cambiar(campo)(e.target.value)}
+                className={estiloCampo}
+              >
+                <option value="">Sin tono</option>
+                <OpcionesDeTono />
+              </select>
+            </label>
+          ))}
+        </div>
         <Campo
           etiqueta="Tempo"
           valor={cancion.tempo}
@@ -289,6 +302,18 @@ export function EditorDeCancion({ id, inicial }: { id?: string; inicial?: Cancio
       </aside>
     </form>
   );
+}
+
+function OpcionesDeTono({ bloqueada }: { bloqueada?: (opcion: string) => boolean }) {
+  return ['', 'm'].map((modo) => (
+    <optgroup key={modo} label={modo ? 'Menores' : 'Mayores'}>
+      {NOTAS.map((nota) => nota + modo).map((opcion) => (
+        <option key={opcion} disabled={bloqueada?.(opcion)}>
+          {opcion}
+        </option>
+      ))}
+    </optgroup>
+  ));
 }
 
 function Campo({

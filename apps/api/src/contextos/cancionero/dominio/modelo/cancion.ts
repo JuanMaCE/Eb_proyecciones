@@ -4,6 +4,7 @@ import type { EnlaceYoutube } from './enlace-youtube';
 import type { Letra, UbicacionDeDiapositiva } from './letra';
 import type { Tempo } from './tempo';
 import type { Tonalidades } from './tonalidades';
+import type { Tono } from './tono';
 
 export interface DatosDeCancion {
   titulo: string;
@@ -11,6 +12,10 @@ export interface DatosDeCancion {
   coautorIds: string[];
   letra: Letra;
   tonos: Tonalidades;
+  /** Tono cuando dirige una mujer. */
+  tonoMujer?: Tono;
+  /** Tono cuando dirige un hombre. */
+  tonoHombre?: Tono;
   tempo?: Tempo;
   youtube?: EnlaceYoutube;
   /** Fondo que entra al proyectarla. Pertenece a otro contexto: aquí solo se conoce su id. */

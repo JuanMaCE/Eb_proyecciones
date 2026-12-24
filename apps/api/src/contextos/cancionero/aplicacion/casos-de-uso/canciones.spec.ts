@@ -61,6 +61,8 @@ const escrita = {
   coautores: ['Julissa'],
   letra: '[Coro]\nuno\n\n[Puente]\ndos\n\n[Coro]',
   tonos: ['F', 'G'],
+  tonoMujer: 'Bb',
+  tonoHombre: 'Em',
   tempo: 97,
   fondo: 'aurora',
 };
@@ -84,6 +86,8 @@ describe('Canciones', () => {
       autor: 'Julissa',
       coautores: [],
       tonos: [],
+      tonoMujer: null,
+      tonoHombre: null,
       tempo: null,
       fondo: null,
       letraTexto: '[Coro]\nuno',
@@ -117,6 +121,8 @@ describe('Canciones', () => {
     await asignarFondo.ejecutar({ id });
     expect(await obtener.ejecutar(id)).toMatchObject({
       tonos: ['F', 'G'],
+      tonoMujer: 'Bb',
+      tonoHombre: 'Em',
       fondo: null,
       letraTexto: escrita.letra.replace('uno', 'UNO'),
     });
@@ -153,6 +159,10 @@ describe('Canciones', () => {
     const resultado = await importar.ejecutar([{ ...escrita, tonos: ['Z'] }, escrita]);
     expect(resultado.creadas).toBe(1);
     expect(resultado.rechazadas).toMatchObject([{ titulo: 'Abre los cielos' }]);
+    expect(await importar.ejecutar([{ ...escrita, tonoMujer: 'DB' }])).toMatchObject({
+      creadas: 0,
+      rechazadas: [{ titulo: 'Abre los cielos' }],
+    });
   });
 
   it('elimina una sola vez', async () => {

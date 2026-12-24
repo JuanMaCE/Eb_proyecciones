@@ -5,6 +5,7 @@ import { EnlaceYoutube } from '../dominio/modelo/enlace-youtube';
 import { Letra } from '../dominio/modelo/letra';
 import { Tempo } from '../dominio/modelo/tempo';
 import { Tonalidades } from '../dominio/modelo/tonalidades';
+import { Tono } from '../dominio/modelo/tono';
 import type { RepositorioDeAutores } from '../dominio/puertos/repositorio-de-autores';
 
 /** Lo que se escribe en el formulario, igual al crear que al editar. */
@@ -16,6 +17,8 @@ export interface DatosEscritos {
   letra: string;
   /** En el orden en que suenan. */
   tonos?: string[];
+  tonoMujer?: string;
+  tonoHombre?: string;
   tempo?: number;
   youtube?: string;
   fondo?: string;
@@ -47,7 +50,7 @@ export async function prepararDatos(
   const coautores: Autor[] = [];
   for (const nombre of escritos.coautores ?? []) coautores.push(await resolver(nombre));
 
-  const { titulo, letra, tonos, tempo, youtube, fondo } = escritos;
+  const { titulo, letra, tonos, tonoMujer, tonoHombre, tempo, youtube, fondo } = escritos;
   return {
     datos: {
       titulo,
@@ -55,6 +58,8 @@ export async function prepararDatos(
       coautorIds: coautores.map((c) => c.id),
       letra: Letra.desdeTexto(letra),
       tonos: Tonalidades.crear(tonos ?? []),
+      tonoMujer: tonoMujer === undefined ? undefined : Tono.crear(tonoMujer),
+      tonoHombre: tonoHombre === undefined ? undefined : Tono.crear(tonoHombre),
       tempo: tempo === undefined ? undefined : Tempo.crear(tempo),
       youtube: youtube === undefined ? undefined : EnlaceYoutube.crear(youtube),
       fondoId: fondo,

@@ -13,6 +13,9 @@ export interface CancionGuardada {
   coautores: string[];
   /** Hasta tres, en el orden en que suenan. */
   tonos: string[];
+  /** Tono según quién dirige. */
+  tonoMujer: string | null;
+  tonoHombre: string | null;
   tempo: number | null;
   youtube: string | null;
   fondo: string | null;
@@ -27,6 +30,9 @@ export interface Cancion {
   autor: string;
   /** Hasta tres, en el orden en que suenan. */
   tonos: string[];
+  /** Tono según quién dirige. */
+  tonoMujer: string | null;
+  tonoHombre: string | null;
   tempo: number | null;
   /** Id del fondo que se pone solo al proyectar la canción. */
   fondo: string | null;
@@ -38,6 +44,8 @@ export const aCancion = (c: CancionGuardada): Cancion => ({
   titulo: c.titulo,
   autor: [c.autor, ...c.coautores].join(' con '),
   tonos: c.tonos,
+  tonoMujer: c.tonoMujer,
+  tonoHombre: c.tonoHombre,
   tempo: c.tempo,
   fondo: c.fondo,
   diapositivas: c.letra.orden.flatMap((seccion) =>

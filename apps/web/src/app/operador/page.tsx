@@ -12,6 +12,7 @@ import { Escena } from '@/maqueta/escena';
 import { DialogoExportar } from '@/maqueta/exportar';
 import { buscarFondo, fondoInicial } from '@/maqueta/fondos';
 import { Icono, TRAZOS } from '@/maqueta/iconos';
+import { ORDEN_DE_VOCES, TonosDeFila, VOCES } from '@/maqueta/tonos';
 import { BotonImportar } from '@/maqueta/importar';
 import { ListaDelDia } from '@/maqueta/lista-del-dia';
 import { simplificar } from '@/maqueta/simplificar';
@@ -185,6 +186,21 @@ export default function Operador() {
         buscador.select();
         return;
       }
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && vista !== 'biblia') {
+        // Van con Ctrl para que escribir nunca cambie la pantalla. Negro no usa la N:
+        // el navegador reserva Ctrl+N y abriría otra ventana.
+        const atajo = {
+          b: () => setNegro(!negro),
+          l: () => setSinLetra(!sinLetra),
+          g: () => setLogo(!logo),
+          e: () => setCorrigiendo(vivo),
+          s: pasarASiguiente,
+        }[tecla];
+        if (!atajo) return;
+        e.preventDefault();
+        if (!e.repeat) atajo();
+        return;
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       // Antes de mirar los campos: Esc también debe salir desde el buscador.
       if (tecla === 'escape' && (vista === 'todas' || vista === 'biblia')) {
@@ -214,12 +230,14 @@ export default function Operador() {
         else return;
       } else if (tecla === 'arrowright' || tecla === 'arrowdown') mover(1);
       else if (tecla === 'arrowleft' || tecla === 'arrowup') mover(-1);
-      else if (tecla === 'n') setNegro(!negro);
-      else if (tecla === 'l') setSinLetra(!sinLetra);
-      else if (tecla === 'g') setLogo(!logo);
-      else if (tecla === 'e') setCorrigiendo(vivo);
-      else if (tecla === 's' && !e.repeat) pasarASiguiente();
-      else return;
+      else {
+        // Escribir busca en la canción abierta. La tecla cae sola en el campo al enfocarlo,
+        // y así también funcionan las tildes, que llegan como "Dead".
+        if (vista === 'cancion' && (/^[\p{L}\d¿¡]$/u.test(e.key) || e.key === 'Dead')) {
+          buscadorDeFrase.current?.select();
+        }
+        return;
+      }
       e.preventDefault();
     };
     window.addEventListener('keydown', alPulsar);
@@ -401,9 +419,7 @@ export default function Operador() {
                     </span>
                     <span className="block truncate text-xs text-tenue">{c.autor}</span>
                   </span>
-                  <span className="shrink-0 text-right text-sm font-semibold whitespace-nowrap">
-                    {textoDeTonos(c.tonos)}
-                  </span>
+                  <TonosDeFila cancion={c} enColumnas />
                   <span className="w-10 text-right text-sm text-tenue tabular-nums">{c.tempo}</span>
                 </button>
                 <BotonDeLista
@@ -450,10 +466,23 @@ export default function Operador() {
               </div>
               <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                 <dl className="mr-1 flex overflow-hidden rounded-md border border-costura bg-barra/60 shadow-hundido">
-                  <Dato
-                    nombre={cancion.tonos.length > 1 ? 'Tonos' : 'Tono'}
-                    valor={textoDeTonos(cancion.tonos) || null}
-                  />
+                  {(cancion.tonos.length > 0 || (!cancion.tonoMujer && !cancion.tonoHombre)) && (
+                    <Dato
+                      nombre={cancion.tonos.length > 1 ? 'Tonos' : 'Tono'}
+                      valor={textoDeTonos(cancion.tonos) || null}
+                    />
+                  )}
+                  {ORDEN_DE_VOCES.map(
+                    (voz) =>
+                      cancion[voz] && (
+                        <Dato
+                          key={voz}
+                          nombre={VOCES[voz].nombre}
+                          valor={cancion[voz]}
+                          color={VOCES[voz].color}
+                        />
+                      ),
+                  )}
                   <Dato nombre="Tempo" valor={cancion.tempo} />
                 </dl>
                 <Link
@@ -508,62 +537,69 @@ export default function Operador() {
             </div>
           </div>
 
-          <div
-            className="grid min-h-0 flex-1 content-start gap-3 overflow-y-auto p-5"
-            style={{
-              gridTemplateColumns: `repeat(auto-fill, minmax(min(${tamano}px, 100%), 1fr))`,
-            }}
-          >
-            {cancion.diapositivas.map((d, i) => {
-              const alAire = abiertaEnVivo && i === vivo?.diapositiva;
-              const esCandidata = coincidencias[candidata] === i;
-              const descartada = buscado !== '' && !coincidencias.includes(i);
-              const abreSeccion = cancion.diapositivas[i - 1]?.seccion !== d.seccion;
-              return (
-                <div key={i} className={`group relative ${descartada ? 'opacity-30' : ''}`}>
-                  <button
-                    type="button"
-                    aria-pressed={alAire}
-                    onClick={() => proyectar({ cancion: cancion.id, diapositiva: i })}
-                    className={`block w-full overflow-hidden rounded-sm text-left shadow-md shadow-black/40 ring-costura ${
-                      esCandidata
-                        ? 'ring-3 ring-white'
-                        : alAire
-                          ? 'ring-3 ring-vivo'
-                          : 'ring-1 hover:ring-2 hover:ring-tenue'
-                    }`}
-                  >
-                    <Escena
-                      lineas={d.lineas}
-                      fondo={fondoDeAbierta}
-                      miniatura
-                      className="aspect-video"
-                    />
-                    <span
-                      className={`flex h-6 items-center gap-2 px-2 text-xs font-bold ${
-                        alAire ? 'bg-vivo text-barra' : abreSeccion ? 'bg-relieve' : 'bg-panel'
-                      }`}
-                    >
-                      <span className={`tabular-nums ${alAire ? '' : 'text-tenue'}`}>{i + 1}</span>
-                      {abreSeccion ? (
-                        <span className="truncate">{d.seccion}</span>
-                      ) : (
-                        <span className="sr-only">{d.seccion}</span>
-                      )}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Corregir ${d.seccion}, diapositiva ${i + 1}`}
-                    title="Corregir"
-                    onClick={() => setCorrigiendo({ cancion: cancion.id, diapositiva: i })}
-                    className="absolute top-1.5 right-1.5 rounded-sm bg-barra/85 p-1.5 opacity-0 group-hover:opacity-100 hover:bg-zafiro focus-visible:opacity-100 pointer-coarse:opacity-100"
-                  >
-                    <Icono trazo={TRAZOS.lapiz} className="size-3.5" />
-                  </button>
+          {/* Cada parte de la canción empieza en su propia fila, con su nombre encima. */}
+          <div className="min-h-0 flex-1 space-y-7 overflow-y-auto p-5">
+            {secciones.map((s, n) => (
+              <section key={n} aria-label={s.nombre}>
+                <h3 className="mb-2.5 flex items-center gap-3 text-sm font-bold text-celeste after:h-px after:flex-1 after:bg-relieve">
+                  {s.nombre}
+                </h3>
+                <div
+                  className="grid gap-3"
+                  style={{
+                    gridTemplateColumns: `repeat(auto-fill, minmax(min(${tamano}px, 100%), 1fr))`,
+                  }}
+                >
+                  {s.indices.map((i) => {
+                    const d = cancion.diapositivas[i];
+                    if (!d) return null;
+                    const alAire = abiertaEnVivo && i === vivo?.diapositiva;
+                    const esCandidata = coincidencias[candidata] === i;
+                    const descartada = buscado !== '' && !coincidencias.includes(i);
+                    return (
+                      <div key={i} className={`group relative ${descartada ? 'opacity-30' : ''}`}>
+                        <button
+                          type="button"
+                          aria-pressed={alAire}
+                          onClick={() => proyectar({ cancion: cancion.id, diapositiva: i })}
+                          className={`block w-full overflow-hidden rounded-sm text-left shadow-md shadow-black/40 ring-costura ${
+                            esCandidata
+                              ? 'ring-3 ring-white'
+                              : alAire
+                                ? 'ring-3 ring-vivo'
+                                : 'ring-1 hover:ring-2 hover:ring-tenue'
+                          }`}
+                        >
+                          <Escena
+                            lineas={d.lineas}
+                            fondo={fondoDeAbierta}
+                            miniatura
+                            className="aspect-video"
+                          />
+                          <span
+                            className={`flex h-6 items-center gap-2 px-2 text-xs font-bold ${
+                              alAire ? 'bg-vivo text-barra' : 'bg-panel'
+                            }`}
+                          >
+                            <span className={`tabular-nums ${alAire ? '' : 'text-tenue'}`}>{i + 1}</span>
+                            <span className="sr-only">{d.seccion}</span>
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Corregir ${d.seccion}, diapositiva ${i + 1}`}
+                          title="Corregir"
+                          onClick={() => setCorrigiendo({ cancion: cancion.id, diapositiva: i })}
+                          className="absolute top-1.5 right-1.5 rounded-sm bg-barra/85 p-1.5 opacity-0 group-hover:opacity-100 hover:bg-zafiro focus-visible:opacity-100 pointer-coarse:opacity-100"
+                        >
+                          <Icono trazo={TRAZOS.lapiz} className="size-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
-              );
-            })}
+              </section>
+            ))}
           </div>
 
           <div className="flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-costura bg-panel px-5 py-1.5 text-[0.8125rem] font-medium text-tenue">
@@ -661,28 +697,28 @@ export default function Operador() {
           <Control
             icono={TRAZOS.negro}
             nombre="Negro"
-            tecla="N"
+            tecla="Ctrl+B"
             activo={negro}
             alPulsar={() => setNegro(!negro)}
           />
           <Control
             icono={TRAZOS.sinLetra}
             nombre="Sin letra"
-            tecla="L"
+            tecla="Ctrl+L"
             activo={sinLetra}
             alPulsar={() => setSinLetra(!sinLetra)}
           />
           <Control
             icono={TRAZOS.logo}
             nombre="Logo"
-            tecla="G"
+            tecla="Ctrl+G"
             activo={logo}
             alPulsar={() => setLogo(!logo)}
           />
           <Control
             icono={TRAZOS.lapiz}
             nombre="Corregir"
-            tecla="E"
+            tecla="Ctrl+E"
             alPulsar={() => setCorrigiendo(vivo)}
           />
         </div>
@@ -745,7 +781,7 @@ export default function Operador() {
                   {buscarCancion(cancionSiguiente)?.titulo}
                 </span>
               </span>
-              <kbd>S</kbd>
+              <kbd>Ctrl+S</kbd>
             </button>
           )}
           <button
@@ -804,10 +840,18 @@ export default function Operador() {
   );
 }
 
-function Dato({ nombre, valor }: { nombre: string; valor: string | number | null }) {
+function Dato({
+  nombre,
+  valor,
+  color = 'text-tenue',
+}: {
+  nombre: string;
+  valor: string | number | null;
+  color?: string;
+}) {
   return (
-    <div className="flex items-baseline gap-1.5 border-costura px-3 py-1.5 not-first:border-l">
-      <dt className="text-xs font-medium text-tenue">{nombre}</dt>
+    <div className="flex items-center gap-1.5 border-costura px-3 py-1.5 not-first:border-l">
+      <dt className={`text-xs font-medium ${color}`}>{nombre}</dt>
       <dd className="font-bold tabular-nums">{valor ?? '–'}</dd>
     </div>
   );
@@ -851,9 +895,8 @@ function Control(props: {
       className="flex flex-col items-center gap-1 bg-lateral py-2 text-xs font-semibold -outline-offset-2 transition-colors duration-150 hover:bg-relieve aria-pressed:bg-vivo aria-pressed:text-barra"
     >
       <Icono trazo={props.icono} />
-      <span className="flex items-center gap-1">
-        {props.nombre} <kbd>{props.tecla}</kbd>
-      </span>
+      {props.nombre}
+      <kbd>{props.tecla}</kbd>
     </button>
   );
 }

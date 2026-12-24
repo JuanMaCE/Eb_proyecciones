@@ -33,6 +33,8 @@ const cuerpoCancion = z.object({
   coautores: z.array(z.string()).optional(),
   letra: z.string(),
   tonos: z.array(z.string()).optional(),
+  tonoMujer: z.string().optional(),
+  tonoHombre: z.string().optional(),
   tempo: z.number().optional(),
   youtube: z.string().optional(),
   fondo: z.string().optional(),

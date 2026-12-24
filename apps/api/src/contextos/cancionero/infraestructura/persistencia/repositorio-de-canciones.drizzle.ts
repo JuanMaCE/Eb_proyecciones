@@ -9,6 +9,7 @@ import { EnlaceYoutube } from '../../dominio/modelo/enlace-youtube';
 import { Letra } from '../../dominio/modelo/letra';
 import { Tempo } from '../../dominio/modelo/tempo';
 import { Tonalidades } from '../../dominio/modelo/tonalidades';
+import { Tono } from '../../dominio/modelo/tono';
 import type { RepositorioDeCanciones } from '../../dominio/puertos/repositorio-de-canciones';
 import { cancionAutores, canciones } from './cancionero.esquema';
 
@@ -24,6 +25,8 @@ function aCancion(fila: typeof canciones.$inferSelect, vinculos: Vinculo[]): Can
     coautorIds: vinculos.filter((v) => v.rol === 'coautor').map((v) => v.autorId),
     letra: Letra.reconstituir(fila.letra),
     tonos: Tonalidades.crear(fila.tonos),
+    tonoMujer: fila.tonoMujer === null ? undefined : Tono.crear(fila.tonoMujer),
+    tonoHombre: fila.tonoHombre === null ? undefined : Tono.crear(fila.tonoHombre),
     tempo: fila.tempo === null ? undefined : Tempo.crear(fila.tempo),
     youtube: fila.youtubeUrl === null ? undefined : EnlaceYoutube.crear(fila.youtubeUrl),
     fondoId: fila.fondoId ?? undefined,
@@ -78,12 +81,24 @@ export class RepositorioDeCancionesDrizzle implements RepositorioDeCanciones {
   }
 
   async guardar(cancion: Cancion): Promise<void> {
-    const { titulo, letra, tonos, tempo, youtube, fondoId, autorPrincipalId, coautorIds } =
-      cancion.datos;
+    const {
+      titulo,
+      letra,
+      tonos,
+      tonoMujer,
+      tonoHombre,
+      tempo,
+      youtube,
+      fondoId,
+      autorPrincipalId,
+      coautorIds,
+    } = cancion.datos;
     const valores = {
       titulo,
       letra: letra.contenido,
       tonos: tonos.valores,
+      tonoMujer: tonoMujer?.valor ?? null,
+      tonoHombre: tonoHombre?.valor ?? null,
       tempo: tempo?.bpm ?? null,
       youtubeUrl: youtube?.url ?? null,
       fondoId: fondoId ?? null,

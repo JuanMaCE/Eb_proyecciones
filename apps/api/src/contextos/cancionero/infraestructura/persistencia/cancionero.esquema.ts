@@ -44,6 +44,9 @@ export const canciones = pgTable(
     letra: jsonb('letra').$type<LetraJson>().notNull(),
     /** Cifrado americano, en el orden en que suenan: {F,G}, {C#m}. */
     tonos: text('tonos').array().notNull().default(sql`'{}'`),
+    /** Tono en que se canta según quién dirige. */
+    tonoMujer: text('tono_mujer'),
+    tonoHombre: text('tono_hombre'),
     /** Pulsos por minuto. */
     tempo: integer('tempo'),
     youtubeUrl: text('youtube_url'),
@@ -66,6 +69,8 @@ export const canciones = pgTable(
       'canciones_tonos_validos',
       sql`array_to_string(${t.tonos}, ',', '?') ~ '^([A-G][#b]?m?(,[A-G][#b]?m?){0,2})?$'`,
     ),
+    check('canciones_tono_mujer_valido', sql`${t.tonoMujer} ~ '^[A-G][#b]?m?$'`),
+    check('canciones_tono_hombre_valido', sql`${t.tonoHombre} ~ '^[A-G][#b]?m?$'`),
     check('canciones_tempo_valido', sql`${t.tempo} between 20 and 300`),
   ],
 );

@@ -30,6 +30,7 @@ export const TRAZOS = {
   proyectar: 'M4 5h16v11H4zM9 20h6M10.5 8v5l4-2.5-4-2.5Z',
   siguiente: 'M6 5l9 7-9 7V5ZM18 5v14',
   cerrar: 'M6 6l12 12M18 6 6 18',
+  historial: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2',
   quitar: 'M5 12h14',
   eliminar: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
   mas: 'M12 5v14M5 12h14',

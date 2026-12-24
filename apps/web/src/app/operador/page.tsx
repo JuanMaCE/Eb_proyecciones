@@ -14,9 +14,12 @@ import { buscarFondo, fondoInicial } from '@/maqueta/fondos';
 import { Icono, TRAZOS } from '@/maqueta/iconos';
 import { BotonImportar } from '@/maqueta/importar';
 import { ListaDelDia } from '@/maqueta/lista-del-dia';
+import { simplificar } from '@/maqueta/simplificar';
+import { useBiblia } from '@/maqueta/use-biblia';
 import { useCanciones } from '@/maqueta/use-canciones';
 import { useFondos } from '@/maqueta/use-fondos';
 import { useListas } from '@/maqueta/use-listas';
+import { PanelDelCapitulo, SelectorDePasaje } from '@/maqueta/vista-biblia';
 import { VistaFondos } from '@/maqueta/vista-fondos';
 import { useProyector } from '@/maqueta/use-proyector';
 
@@ -36,19 +39,10 @@ function agrupar(diapositivas: Diapositiva[]): { nombre: string; indices: number
   }, []);
 }
 
-/** Compara sin mayúsculas, tildes ni signos: "aqui ahora" encuentra "Aquí, ahora". */
-const simplificar = (texto: string): string =>
-  texto
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
-
 export default function Operador() {
   const guardadas = useCanciones();
   const biblioteca = guardadas.canciones;
-  const [vista, setVista] = useState<'cancion' | 'todas' | 'fondos'>('cancion');
+  const [vista, setVista] = useState<'cancion' | 'todas' | 'fondos' | 'biblia'>('cancion');
   const [busqueda, setBusqueda] = useState('');
   const [frase, setFrase] = useState('');
   const [candidata, setCandidata] = useState(0);
@@ -62,6 +56,7 @@ export default function Operador() {
   const [vivo, setVivo] = useState<Posicion | null>(null);
   /** Lo que ya estaba en pantalla al abrir el operador, hasta poder ubicarlo en su canción. */
   const [recuperado, setRecuperado] = useState<Contenido | null>(null);
+  const biblia = useBiblia();
   const [corrigiendo, setCorrigiendo] = useState<Posicion | null>(null);
   const guardado = useFondos();
   const { fondos } = guardado;
@@ -135,7 +130,7 @@ export default function Operador() {
     setVivo(posicion);
   };
   /** Vuelve a la canción abierta, o a la vista vacía si no hay ninguna. */
-  const cerrarTodas = () => {
+  const cerrarVista = () => {
     setBusqueda('');
     setVista('cancion');
   };
@@ -182,17 +177,20 @@ export default function Operador() {
       // Con una ventana abierta, el teclado no debe mover lo que ve el público.
       if (document.querySelector('dialog[open]')) return;
       const tecla = e.key.toLowerCase();
-      if ((e.ctrlKey || e.metaKey) && tecla === 'f' && buscadorDeFrase.current) {
+      if ((e.ctrlKey || e.metaKey) && tecla === 'f') {
+        const buscador =
+          buscadorDeFrase.current ?? document.querySelector<HTMLInputElement>('[data-buscar]');
+        if (!buscador) return;
         e.preventDefault();
-        buscadorDeFrase.current.select();
+        buscador.select();
         return;
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       // Antes de mirar los campos: Esc también debe salir desde el buscador.
-      if (tecla === 'escape' && vista === 'todas') {
+      if (tecla === 'escape' && (vista === 'todas' || vista === 'biblia')) {
         e.preventDefault();
         if (e.target instanceof HTMLInputElement) e.target.blur();
-        cerrarTodas();
+        cerrarVista();
         return;
       }
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
@@ -208,7 +206,13 @@ export default function Operador() {
             },
         );
       };
-      if (tecla === 'arrowright' || tecla === 'arrowdown') mover(1);
+      if (vista === 'biblia') {
+        // Lo que está en pantalla no se ve desde aquí: el teclado no debe cambiarlo a ciegas.
+        if (tecla === 'arrowright' || tecla === 'arrowdown') biblia.mover(1);
+        else if (tecla === 'arrowleft' || tecla === 'arrowup') biblia.mover(-1);
+        else if (/^[\p{L}\d]$/u.test(e.key)) biblia.buscar(e.key.toUpperCase());
+        else return;
+      } else if (tecla === 'arrowright' || tecla === 'arrowdown') mover(1);
       else if (tecla === 'arrowleft' || tecla === 'arrowup') mover(-1);
       else if (tecla === 'n') setNegro(!negro);
       else if (tecla === 'l') setSinLetra(!sinLetra);
@@ -241,14 +245,21 @@ export default function Operador() {
         e.dataTransfer.dropEffect = 'none';
       }}
       onDrop={(e) => e.preventDefault()}
-      className="cabina grid min-h-dvh grid-cols-[minmax(0,1fr)] gap-px bg-costura lg:h-dvh lg:grid-cols-[17rem_minmax(0,1fr)_21rem] lg:grid-rows-[auto_minmax(0,1fr)]"
+      className={`cabina grid min-h-dvh grid-cols-[minmax(0,1fr)] gap-px bg-costura lg:h-dvh lg:grid-rows-[auto_minmax(0,1fr)] ${
+        vista === 'biblia'
+          ? 'lg:grid-cols-[clamp(17rem,20vw,24rem)_minmax(0,1fr)]'
+          : 'lg:grid-cols-[17rem_minmax(0,1fr)_21rem]'
+      }`}
     >
-      <header className="flex flex-wrap items-center gap-x-5 gap-y-2 bg-barra px-4 py-2 lg:col-span-3">
+      <header className="flex flex-wrap items-center gap-x-5 gap-y-2 bg-barra px-4 py-2 lg:col-span-full">
         <img src="/logo.png" alt="En Bendición, iglesia cristiana" className="ml-3 h-12" />
-        {/* Sin acción todavía: Biblia y configuración se construirán más adelante. */}
-        <button type="button" title="Próximamente" className={botonDeBarra}>
-          <Icono trazo={TRAZOS.biblia} />
-          Ir a la Biblia
+        <button
+          type="button"
+          onClick={() => (vista === 'biblia' ? cerrarVista() : setVista('biblia'))}
+          className={botonDeBarra}
+        >
+          <Icono trazo={vista === 'biblia' ? TRAZOS.canciones : TRAZOS.biblia} />
+          {vista === 'biblia' ? 'Ir a canciones' : 'Ir a la Biblia'}
         </button>
         <div className="ml-auto flex gap-1">
           <button
@@ -260,6 +271,7 @@ export default function Operador() {
             <Icono trazo={TRAZOS.fondos} />
             Fondos
           </button>
+          {/* Sin acción todavía: la configuración se construirá más adelante. */}
           <button type="button" title="Próximamente" className={botonDeBarra}>
             <Icono trazo={TRAZOS.configuracion} />
             Configuración
@@ -267,63 +279,69 @@ export default function Operador() {
         </div>
       </header>
 
-      <aside className="flex min-h-0 flex-col bg-panel">
-        <div className="space-y-2 p-3">
-          <button
-            type="button"
-            aria-pressed={vista === 'todas'}
-            onClick={() => {
-              setBusqueda('');
-              setVista('todas');
-            }}
-            className="flex h-9 w-full items-center gap-2.5 rounded-md bg-relieve px-3 text-sm font-semibold shadow-filo transition-colors duration-150 hover:bg-zafiro aria-pressed:bg-zafiro"
-          >
-            <Icono trazo={TRAZOS.canciones} className="size-4" />
-            Todas las canciones
-            <span className="ml-auto font-medium tabular-nums opacity-75">{biblioteca.length}</span>
-          </button>
-          <div className="relative">
-            <Icono
-              trazo={TRAZOS.buscar}
-              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-tenue"
-            />
-            <input
-              type="search"
-              aria-label="Buscar canción"
-              placeholder="Buscar por título o letra"
-              value={busqueda}
-              onChange={(e) => {
-                setBusqueda(e.target.value);
+      {vista === 'biblia' ? (
+        <PanelDelCapitulo biblia={biblia} />
+      ) : (
+        <aside className="flex min-h-0 flex-col bg-panel">
+          <div className="space-y-2 p-3">
+            <button
+              type="button"
+              aria-pressed={vista === 'todas'}
+              onClick={() => {
+                setBusqueda('');
                 setVista('todas');
               }}
-              className={`${entrada} h-9 w-full pr-2 pl-8 text-sm`}
-            />
+              className="flex h-9 w-full items-center gap-2.5 rounded-md bg-relieve px-3 text-sm font-semibold shadow-filo transition-colors duration-150 hover:bg-zafiro aria-pressed:bg-zafiro"
+            >
+              <Icono trazo={TRAZOS.canciones} className="size-4" />
+              Todas las canciones
+              <span className="ml-auto font-medium tabular-nums opacity-75">{biblioteca.length}</span>
+            </button>
+            <div className="relative">
+              <Icono
+                trazo={TRAZOS.buscar}
+                className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-tenue"
+              />
+              <input
+                type="search"
+                aria-label="Buscar canción"
+                placeholder="Buscar por título o letra"
+                value={busqueda}
+                onChange={(e) => {
+                  setBusqueda(e.target.value);
+                  setVista('todas');
+                }}
+                className={`${entrada} h-9 w-full pr-2 pl-8 text-sm`}
+              />
+            </div>
           </div>
-        </div>
-        <ListaDelDia
-          fecha={fecha}
-          hoy={hoy}
-          estado={planeadas.estado}
-          alReintentar={() => void planeadas.cargar()}
-          alCambiarFecha={setFecha}
-          listas={listas}
-          alCambiarLista={cambiarLista}
-          biblioteca={biblioteca}
-          abierta={vista === 'cancion' ? abierta : null}
-          enVivo={vivo?.cancion}
-          alAbrir={abrir}
-        />
-        <Link
-          href="/canciones/nueva"
-          className="flex h-11 shrink-0 items-center gap-2 border-t border-costura px-3 text-sm font-semibold text-tenue transition-colors duration-150 hover:bg-relieve hover:text-tinta"
-        >
-          <Icono trazo={TRAZOS.mas} className="size-4" />
-          Nueva canción
-        </Link>
-        <Creditos className="shrink-0 border-t border-costura px-3 py-2" />
-      </aside>
+          <ListaDelDia
+            fecha={fecha}
+            hoy={hoy}
+            estado={planeadas.estado}
+            alReintentar={() => void planeadas.cargar()}
+            alCambiarFecha={setFecha}
+            listas={listas}
+            alCambiarLista={cambiarLista}
+            biblioteca={biblioteca}
+            abierta={vista === 'cancion' ? abierta : null}
+            enVivo={vivo?.cancion}
+            alAbrir={abrir}
+          />
+          <Link
+            href="/canciones/nueva"
+            className="flex h-11 shrink-0 items-center gap-2 border-t border-costura px-3 text-sm font-semibold text-tenue transition-colors duration-150 hover:bg-relieve hover:text-tinta"
+          >
+            <Icono trazo={TRAZOS.mas} className="size-4" />
+            Nueva canción
+          </Link>
+          <Creditos className="shrink-0 border-t border-costura px-3 py-2" />
+        </aside>
+      )}
 
-      {vista === 'fondos' ? (
+      {vista === 'biblia' ? (
+        <SelectorDePasaje biblia={biblia} alCerrar={cerrarVista} />
+      ) : vista === 'fondos' ? (
         <VistaFondos
           fondos={fondos}
           enPantalla={fondo.id}
@@ -359,7 +377,7 @@ export default function Operador() {
                 type="button"
                 aria-label="Cerrar todas las canciones"
                 title="Cerrar (Esc)"
-                onClick={cerrarTodas}
+                onClick={cerrarVista}
                 className="rounded-md p-2.5 text-tenue transition-colors duration-150 hover:bg-relieve hover:text-tinta"
               >
                 <Icono trazo={TRAZOS.cerrar} className="size-4" />
@@ -611,7 +629,10 @@ export default function Operador() {
         </main>
       )}
 
-      <aside className="flex min-h-0 flex-col bg-lateral lg:overflow-y-auto">
+      {/* La Biblia usa todo el ancho: aquí solo hay controles de lo que está en pantalla. */}
+      <aside
+        className={`min-h-0 flex-col bg-lateral lg:overflow-y-auto ${vista === 'biblia' ? 'hidden' : 'flex'}`}
+      >
         <div className={`${franja} border-t-0`}>
           <h2 className="text-tinta">En pantalla</h2>
           <p

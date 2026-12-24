@@ -1,0 +1,1 @@
+ALTER TABLE "canciones" ADD COLUMN "fondo_id" text;

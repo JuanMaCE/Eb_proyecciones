@@ -1,5 +1,9 @@
 import { Module } from '@nestjs/common';
+import { AsignarFondo } from './aplicacion/casos-de-uso/asignar-fondo';
+import { CorregirDiapositiva } from './aplicacion/casos-de-uso/corregir-diapositiva';
 import { CrearCancion } from './aplicacion/casos-de-uso/crear-cancion';
+import { EditarCancion } from './aplicacion/casos-de-uso/editar-cancion';
+import { ListarCanciones } from './aplicacion/casos-de-uso/listar-canciones';
 import { ObtenerCancion } from './aplicacion/casos-de-uso/obtener-cancion';
 import {
   REPOSITORIO_DE_AUTORES,
@@ -22,14 +26,34 @@ const REPOSITORIOS = [REPOSITORIO_DE_CANCIONES, REPOSITORIO_DE_AUTORES];
     { provide: REPOSITORIO_DE_CANCIONES, useClass: RepositorioDeCancionesDrizzle },
     { provide: REPOSITORIO_DE_AUTORES, useClass: RepositorioDeAutoresDrizzle },
     {
-      provide: CrearCancion,
-      useFactory: (c: RepositorioDeCanciones, a: RepositorioDeAutores) => new CrearCancion(c, a),
+      provide: ListarCanciones,
+      useFactory: (c: RepositorioDeCanciones, a: RepositorioDeAutores) => new ListarCanciones(c, a),
       inject: REPOSITORIOS,
     },
     {
       provide: ObtenerCancion,
       useFactory: (c: RepositorioDeCanciones, a: RepositorioDeAutores) => new ObtenerCancion(c, a),
       inject: REPOSITORIOS,
+    },
+    {
+      provide: CrearCancion,
+      useFactory: (c: RepositorioDeCanciones, a: RepositorioDeAutores) => new CrearCancion(c, a),
+      inject: REPOSITORIOS,
+    },
+    {
+      provide: EditarCancion,
+      useFactory: (c: RepositorioDeCanciones, a: RepositorioDeAutores) => new EditarCancion(c, a),
+      inject: REPOSITORIOS,
+    },
+    {
+      provide: CorregirDiapositiva,
+      useFactory: (c: RepositorioDeCanciones) => new CorregirDiapositiva(c),
+      inject: [REPOSITORIO_DE_CANCIONES],
+    },
+    {
+      provide: AsignarFondo,
+      useFactory: (c: RepositorioDeCanciones) => new AsignarFondo(c),
+      inject: [REPOSITORIO_DE_CANCIONES],
     },
   ],
 })

@@ -29,6 +29,20 @@
       "when": 1798099799429,
       "tag": "0003_fondos",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798135336303,
+      "tag": "0004_fondo-de-cancion",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798135906955,
+      "tag": "0005_listas",
+      "breakpoints": true
     }
   ]
 }

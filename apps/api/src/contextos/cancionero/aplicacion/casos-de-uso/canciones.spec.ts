@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest';
+import { normalizar } from '../../../../compartido/dominio/normalizar';
+import { CancionDuplicada, DatoInvalido } from '../../dominio/errores';
+import type { Autor } from '../../dominio/modelo/autor';
+import { Cancion } from '../../dominio/modelo/cancion';
+import { AsignarFondo } from './asignar-fondo';
+import { CorregirDiapositiva } from './corregir-diapositiva';
+import { CrearCancion } from './crear-cancion';
+import { EditarCancion } from './editar-cancion';
+import { ListarCanciones } from './listar-canciones';
+import { ObtenerCancion } from './obtener-cancion';
+
+function preparar() {
+  const filas = new Map<string, Cancion>();
+  const personas = new Map<string, Autor>();
+  // Copia al leer, como la base: un cambio sin guardar no debe verse.
+  const copia = (c: Cancion) => Cancion.crear(c.id, c.datos);
+  const canciones = {
+    listar: async () => [...filas.values()].map(copia),
+    buscarPorId: async (id: string) => {
+      const fila = filas.get(id);
+      return fila ? copia(fila) : null;
+    },
+    existeOtraIgual: async ({ id, datos }: Cancion) =>
+      [...filas.values()].some(
+        (c) =>
+          c.id !== id &&
+          c.datos.autorPrincipalId === datos.autorPrincipalId &&
+          normalizar(c.datos.titulo) === normalizar(datos.titulo),
+      ),
+    guardar: async (c: Cancion) => void filas.set(c.id, copia(c)),
+  };
+  const autores = {
+    buscarPorNombre: async (nombre: string) =>
+      [...personas.values()].find((a) => normalizar(a.nombre) === normalizar(nombre)) ?? null,
+    buscarPorIds: async (ids: string[]) => [...personas.values()].filter((a) => ids.includes(a.id)),
+    guardar: async (a: Autor) => void personas.set(a.id, a),
+  };
+  return {
+    personas,
+    crear: new CrearCancion(canciones, autores),
+    editar: new EditarCancion(canciones, autores),
+    listar: new ListarCanciones(canciones, autores),
+    obtener: new ObtenerCancion(canciones, autores),
+    corregir: new CorregirDiapositiva(canciones),
+    asignarFondo: new AsignarFondo(canciones),
+  };
+}
+
+const escrita = {
+  titulo: 'Abre los cielos',
+  autor: 'Gateway',
+  coautores: ['Julissa'],
+  letra: '[Coro]\nuno\n\n[Puente]\ndos\n\n[Coro]',
+  tono: 'F',
+  tempo: 97,
+  fondo: 'aurora',
+};
+
+describe('Canciones', () => {
+  it('crea y lista con los nombres de los autores', async () => {
+    const { crear, listar } = preparar();
+    const { id } = await crear.ejecutar(escrita);
+    expect(await listar.ejecutar()).toMatchObject([
+      { id, titulo: 'Abre los cielos', autor: 'Gateway', coautores: ['Julissa'], fondo: 'aurora' },
+    ]);
+  });
+
+  it('edita reutilizando autores y borra los datos opcionales que no vienen', async () => {
+    const { crear, editar, obtener, personas } = preparar();
+    const { id } = await crear.ejecutar(escrita);
+    const editada = { id, titulo: 'ABRE LOS CIELOS', autor: 'julissa', letra: '[Coro]\nuno' };
+    expect(await editar.ejecutar(editada)).toBe(true);
+    expect(await obtener.ejecutar(id)).toMatchObject({
+      titulo: 'ABRE LOS CIELOS',
+      autor: 'Julissa',
+      coautores: [],
+      tono: null,
+      tempo: null,
+      fondo: null,
+      letraTexto: '[Coro]\nuno',
+    });
+    expect(personas.size).toBe(2);
+  });
+
+  it('no permite duplicados al crear ni al editar', async () => {
+    const { crear, editar } = preparar();
+    await crear.ejecutar(escrita);
+    await expect(crear.ejecutar({ ...escrita, titulo: 'ÁBRE los cielos' })).rejects.toThrow(
+      CancionDuplicada,
+    );
+    const { id } = await crear.ejecutar({ ...escrita, titulo: 'Otra' });
+    await expect(editar.ejecutar({ ...escrita, id })).rejects.toThrow(CancionDuplicada);
+    expect(await editar.ejecutar({ ...escrita, id, titulo: 'otra' })).toBe(true);
+  });
+
+  it('detecta un autor nuevo escrito dos veces y no lo guarda', async () => {
+    const { crear, personas } = preparar();
+    await expect(
+      crear.ejecutar({ ...escrita, autor: 'José', coautores: ['jose'] }),
+    ).rejects.toThrow(DatoInvalido);
+    expect(personas.size).toBe(0);
+  });
+
+  it('corrige una diapositiva y cambia el fondo sin tocar lo demás', async () => {
+    const { crear, corregir, asignarFondo, obtener } = preparar();
+    const { id } = await crear.ejecutar(escrita);
+    await corregir.ejecutar({ id, seccion: 'Coro', indice: 0, lineas: ['UNO'] });
+    await asignarFondo.ejecutar({ id });
+    expect(await obtener.ejecutar(id)).toMatchObject({
+      tono: 'F',
+      fondo: null,
+      letraTexto: escrita.letra.replace('uno', 'UNO'),
+    });
+  });
+
+  it('avisa si la canción no existe', async () => {
+    const { editar, corregir, asignarFondo, obtener } = preparar();
+    const id = 'no-existe';
+    expect(await obtener.ejecutar(id)).toBeNull();
+    expect(await editar.ejecutar({ ...escrita, id })).toBe(false);
+    expect(await corregir.ejecutar({ id, seccion: 'Coro', indice: 0, lineas: ['a'] })).toBe(false);
+    expect(await asignarFondo.ejecutar({ id })).toBe(false);
+  });
+});

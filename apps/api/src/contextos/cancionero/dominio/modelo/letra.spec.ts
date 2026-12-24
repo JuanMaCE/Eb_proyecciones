@@ -47,6 +47,24 @@ describe('Letra', () => {
     });
   });
 
+  it('corrige una diapositiva sin alterar las demás ni la letra original', () => {
+    const letra = Letra.desdeTexto(TEXTO);
+    const corregida = letra.corregirDiapositiva({ seccion: 'Estrofa 1', indice: 1 }, [' TRES ', '']);
+    expect(corregida.aTexto()).toBe(TEXTO.replace('tres', 'TRES'));
+    expect(letra.aTexto()).toBe(TEXTO);
+  });
+
+  it.each([
+    ['sin líneas', 'Coro', 0, [' ']],
+    ['con demasiadas líneas', 'Coro', 0, ['a', 'b', 'c']],
+    ['con una marca', 'Coro', 0, ['[Puente]']],
+    ['de otra sección', 'Puente', 0, ['a']],
+    ['fuera de la sección', 'Coro', 1, ['a']],
+  ])('rechaza corregir una diapositiva %s', (_caso, seccion, indice, lineas) => {
+    const letra = Letra.desdeTexto(TEXTO);
+    expect(() => letra.corregirDiapositiva({ seccion, indice }, lineas)).toThrow(LetraInvalida);
+  });
+
   it('acepta una sección copiada con la misma letra como repetición', () => {
     expect(Letra.desdeTexto('[Coro]\nuno\n[Coro]\nuno').contenido.secciones).toHaveLength(1);
   });

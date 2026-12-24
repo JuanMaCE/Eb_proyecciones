@@ -1,53 +1,53 @@
-import cancionGuardada from './cancion.json';
-
-/** Datos fijos para ver el diseño. Se reemplazan al conectar la API. */
-export const cancion = cancionGuardada;
-
 export interface Diapositiva {
   seccion: string;
+  /** Posición dentro de su sección, desde 0. */
+  indice: number;
   lineas: string[];
 }
 
-export interface CancionDeMaqueta {
+/** Como la entrega la API. */
+export interface CancionGuardada {
+  id: string;
   titulo: string;
   autor: string;
-  tono: string;
-  tempo: number;
+  coautores: string[];
+  tono: string | null;
+  tempo: number | null;
+  youtube: string | null;
+  fondo: string | null;
+  letra: { secciones: { nombre: string; diapositivas: string[][] }[]; orden: string[] };
+  letraTexto: string;
+}
+
+/** Como la usa el operador: con las repeticiones ya desplegadas en diapositivas. */
+export interface Cancion {
+  id: string;
+  titulo: string;
+  autor: string;
+  tono: string | null;
+  tempo: number | null;
   /** Id del fondo que se pone solo al proyectar la canción. */
-  fondo?: string;
+  fondo: string | null;
   diapositivas: Diapositiva[];
 }
 
-const real: CancionDeMaqueta = {
-  titulo: cancion.titulo,
-  autor: [cancion.autor, ...cancion.coautores].join(' con '),
-  tono: cancion.tono,
-  tempo: cancion.tempo,
-  diapositivas: cancion.letra.orden.flatMap((nombre) =>
-    (cancion.letra.secciones.find((s) => s.nombre === nombre)?.diapositivas ?? []).map(
-      (lineas) => ({ seccion: nombre, lineas }),
+export const aCancion = (c: CancionGuardada): Cancion => ({
+  id: c.id,
+  titulo: c.titulo,
+  autor: [c.autor, ...c.coautores].join(' con '),
+  tono: c.tono,
+  tempo: c.tempo,
+  fondo: c.fondo,
+  diapositivas: c.letra.orden.flatMap((seccion) =>
+    (c.letra.secciones.find((s) => s.nombre === seccion)?.diapositivas ?? []).map(
+      (lineas, indice) => ({ seccion, indice, lineas }),
     ),
-  ),
-};
-
-const ejemplo = (n: number): CancionDeMaqueta => ({
-  titulo: `Canción de ejemplo ${n}`,
-  autor: 'Autor de ejemplo',
-  tono: ['G', 'Bm', 'D', 'A', 'E'][n % 5] ?? 'C',
-  tempo: 68 + n * 4,
-  fondo: { 3: 'aurora', 7: 'atardecer' }[n],
-  diapositivas: ['Estrofa 1', 'Estrofa 1', 'Coro', 'Coro', 'Coro 2', 'Puente', 'Final'].map(
-    (seccion, i) => ({ seccion, lineas: [`Letra de ejemplo ${n}`, `Diapositiva ${i + 1}`] }),
   ),
 });
 
-export const canciones = [real, ...Array.from({ length: 14 }, (_, i) => ejemplo(i + 1))];
-
-/** Fecha fija de la maqueta. */
-export const HOY = '2026-12-24';
-
-/** Listas por fecha: posiciones en `canciones`, en el orden en que se cantan. */
-export const listasIniciales: Record<string, number[]> = {
-  '2026-12-20': [5, 2, 0, 9],
-  [HOY]: [0, 3, 7],
-};
+/** Fecha de esta computadora, como 2026-12-24. */
+export function fechaDeHoy(): string {
+  const d = new Date();
+  const dos = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
+}

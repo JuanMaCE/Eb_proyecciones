@@ -2,17 +2,22 @@
 
 import { type RefObject, useState } from 'react';
 import { botonPrincipal, botonSecundario } from './estilos';
-import { canciones } from './datos';
-
-const todas = canciones.map((_, i) => i);
+import type { Cancion } from './datos';
 
 /** Solo diseño: el botón final cierra la ventana, todavía no descarga el archivo. */
-export function DialogoExportar({ ref }: { ref: RefObject<HTMLDialogElement | null> }) {
-  const [elegidas, setElegidas] = useState(todas);
-  const cantidad = elegidas.length;
+export function DialogoExportar({
+  ref,
+  canciones,
+}: {
+  ref: RefObject<HTMLDialogElement | null>;
+  canciones: Cancion[];
+}) {
+  const [quitadas, setQuitadas] = useState<string[]>([]);
+  const total = canciones.length;
+  const cantidad = canciones.filter((c) => !quitadas.includes(c.id)).length;
 
-  const alternar = (indice: number) =>
-    setElegidas((e) => (e.includes(indice) ? e.filter((i) => i !== indice) : [...e, indice]));
+  const alternar = (id: string) =>
+    setQuitadas((q) => (q.includes(id) ? q.filter((i) => i !== id) : [...q, id]));
 
   return (
     <dialog
@@ -34,27 +39,27 @@ export function DialogoExportar({ ref }: { ref: RefObject<HTMLDialogElement | nu
           <input
             type="checkbox"
             className="size-5 accent-zafiro outline-none"
-            checked={cantidad === todas.length}
+            checked={cantidad === total}
             ref={(casilla) => {
-              if (casilla) casilla.indeterminate = cantidad > 0 && cantidad < todas.length;
+              if (casilla) casilla.indeterminate = cantidad > 0 && cantidad < total;
             }}
-            onChange={(e) => setElegidas(e.target.checked ? todas : [])}
+            onChange={(e) => setQuitadas(e.target.checked ? [] : canciones.map((c) => c.id))}
           />
           Todas las canciones
           <span className="ml-auto font-medium text-tenue">
-            {cantidad} de {todas.length}
+            {cantidad} de {total}
           </span>
         </label>
 
         <ul className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
-          {canciones.map((c, i) => (
-            <li key={i}>
+          {canciones.map((c) => (
+            <li key={c.id}>
               <label className="flex cursor-pointer items-center gap-3 rounded-md px-3 py-1.5 hover:bg-relieve/60 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-tinta">
                 <input
                   type="checkbox"
                   className="size-5 shrink-0 accent-zafiro outline-none"
-                  checked={elegidas.includes(i)}
-                  onChange={() => alternar(i)}
+                  checked={!quitadas.includes(c.id)}
+                  onChange={() => alternar(c.id)}
                 />
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{c.titulo}</span>

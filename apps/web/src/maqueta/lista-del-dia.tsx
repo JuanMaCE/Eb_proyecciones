@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { type CancionDeMaqueta, HOY } from './datos';
+import type { Cancion } from './datos';
 import { franja } from './estilos';
 import { Icono, TRAZOS } from './iconos';
 
@@ -22,14 +22,18 @@ const fechaCorta = (iso: string): string =>
   }).format(new Date(iso));
 
 interface Props {
+  /** Vacías hasta que el navegador dice qué día es. */
   fecha: string;
+  hoy: string;
+  estado: 'cargando' | 'lista' | 'sin-cargar';
+  alReintentar: () => void;
   alCambiarFecha: (fecha: string) => void;
-  listas: Record<string, number[]>;
-  alCambiarLista: (lista: number[]) => void;
-  biblioteca: CancionDeMaqueta[];
-  abierta: number | null;
-  enVivo: number;
-  alAbrir: (indice: number) => void;
+  listas: Record<string, string[]>;
+  alCambiarLista: (lista: string[]) => void;
+  biblioteca: Cancion[];
+  abierta: string | null;
+  enVivo: string | undefined;
+  alAbrir: (id: string) => void;
 }
 
 export function ListaDelDia(props: Props) {
@@ -60,10 +64,10 @@ export function ListaDelDia(props: Props) {
   return (
     <section className="flex min-h-0 flex-1 flex-col">
       <div className={franja}>
-        <h1 className="text-tinta">{fecha === HOY ? 'Lista de hoy' : 'Lista'}</h1>
+        <h1 className="text-tinta">{fecha === props.hoy ? 'Lista de hoy' : 'Lista'}</h1>
         <span className="tabular-nums">{lista.length}</span>
         <label className="ml-auto flex items-center gap-1.5 font-medium">
-          <span className="first-letter:uppercase">{fechaCorta(fecha)}</span>
+          <span className="first-letter:uppercase">{fecha && fechaCorta(fecha)}</span>
           <input
             type="date"
             aria-label="Fecha de la lista"
@@ -76,11 +80,12 @@ export function ListaDelDia(props: Props) {
       </div>
 
       <ol className="min-h-0 overflow-y-auto">
-        {lista.map((indice, posicion) => {
-          const cancion = biblioteca[indice];
+        {lista.map((id, posicion) => {
+          const cancion = biblioteca.find((c) => c.id === id);
+          if (!cancion) return null;
           return (
             <li
-              key={indice}
+              key={id}
               draggable
               onDragStart={(e) => {
                 e.dataTransfer.effectAllowed = 'move';
@@ -99,14 +104,14 @@ export function ListaDelDia(props: Props) {
                 setArrastrada(null);
                 setDestino(null);
               }}
-              data-abierta={indice === props.abierta}
+              data-abierta={id === props.abierta}
               className={`group flex items-center border-b border-costura/60 hover:bg-relieve/50 data-[abierta=true]:bg-zafiro ${
                 posicion === arrastrada ? 'opacity-40' : ''
               } ${destino === posicion && arrastrada !== posicion ? 'ring-2 ring-white ring-inset' : ''}`}
             >
               <button
                 type="button"
-                aria-label={`Mover ${cancion?.titulo}. Usa las flechas arriba y abajo`}
+                aria-label={`Mover ${cancion.titulo}. Usa las flechas arriba y abajo`}
                 onKeyDown={(e) => {
                   if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
                   e.preventDefault();
@@ -120,19 +125,19 @@ export function ListaDelDia(props: Props) {
               </button>
               <button
                 type="button"
-                aria-current={indice === props.abierta}
-                onClick={() => props.alAbrir(indice)}
+                aria-current={id === props.abierta}
+                onClick={() => props.alAbrir(id)}
                 className="flex min-w-0 flex-1 items-center gap-2.5 py-1.5 pr-3 pl-1 text-left -outline-offset-2"
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[0.9375rem] leading-5 font-medium">
-                    {cancion?.titulo}
+                    {cancion.titulo}
                   </span>
                   <span className="block truncate text-xs leading-4 opacity-75">
-                    {cancion?.autor}
+                    {cancion.autor}
                   </span>
                 </span>
-                {indice === props.enVivo && (
+                {id === props.enVivo && (
                   <span
                     role="img"
                     aria-label="En pantalla"
@@ -140,7 +145,7 @@ export function ListaDelDia(props: Props) {
                   />
                 )}
                 <span className="w-6 text-right text-sm font-semibold opacity-80">
-                  {cancion?.tono}
+                  {cancion.tono}
                 </span>
               </button>
             </li>
@@ -148,7 +153,20 @@ export function ListaDelDia(props: Props) {
         })}
       </ol>
 
-      {lista.length === 0 && (
+      {props.estado === 'cargando' && <p className="p-3 text-sm text-tenue">Cargando lista…</p>}
+      {props.estado === 'sin-cargar' && (
+        <p role="alert" className="p-3 text-sm text-tenue">
+          No se pudo cargar la lista.{' '}
+          <button
+            type="button"
+            onClick={props.alReintentar}
+            className="font-semibold text-tinta underline"
+          >
+            Reintentar
+          </button>
+        </p>
+      )}
+      {props.estado === 'lista' && lista.length === 0 && (
         <div className="space-y-2 p-3 text-sm">
           <p className="text-tenue">
             Esta lista está vacía. Agrega canciones{anteriores.length > 0 && ' o repite una lista'}.

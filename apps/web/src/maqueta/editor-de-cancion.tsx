@@ -1,11 +1,13 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { type InputHTMLAttributes, useEffect, useRef, useState } from 'react';
 import { botonPrincipal, botonSecundario } from './estilos';
 import { buscarFondo } from './fondos';
 import { EditorDeLetra } from './editor-de-letra';
 import { Escena } from './escena';
+import { enviarJson } from './pedir';
 import { useFondos } from './use-fondos';
 import { interpretarLetra } from './interpretar-letra';
 
@@ -35,10 +37,29 @@ const NOTAS = 'C C# Db D Eb E F F# Gb G G# Ab A Bb B'.split(' ');
 const estiloCampo =
   'mt-1.5 w-full rounded-md border border-costura bg-barra/80 shadow-hundido px-3 py-2 text-base text-tinta placeholder:text-tenue/70 aria-invalid:border-aviso';
 
-export function EditorDeCancion({ inicial }: { inicial?: CancionEditable }) {
+/** Los campos vacíos no se envían: la API los guarda como "sin dato". */
+const paraGuardar = (c: CancionEditable) => ({
+  titulo: c.titulo,
+  autor: c.autor,
+  coautores: c.invitados
+    .split(',')
+    .map((n) => n.trim())
+    .filter(Boolean),
+  letra: c.letra,
+  tono: c.tono || undefined,
+  tempo: c.tempo ? Number(c.tempo) : undefined,
+  youtube: c.youtube.trim() || undefined,
+  fondo: c.fondo || undefined,
+});
+
+/** Con id edita esa canción; sin id crea una nueva. */
+export function EditorDeCancion({ id, inicial }: { id?: string; inicial?: CancionEditable }) {
+  const router = useRouter();
   const [cancion, setCancion] = useState(inicial ?? VACIA);
   const [lineaDelCursor, setLineaDelCursor] = useState(-1);
   const [intento, setIntento] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [rechazo, setRechazo] = useState<string | null>(null);
   const letra = useRef<HTMLTextAreaElement>(null);
   const activa = useRef<HTMLButtonElement>(null);
 
@@ -46,8 +67,10 @@ export function EditorDeCancion({ inicial }: { inicial?: CancionEditable }) {
   const total = bloques.reduce((n, b) => n + b.diapositivas.length, 0);
   const { fondos } = useFondos();
   const fondo = buscarFondo(fondos, cancion.fondo);
-  const cambiar = (campo: keyof CancionEditable) => (valor: string) =>
+  const cambiar = (campo: keyof CancionEditable) => (valor: string) => {
+    setRechazo(null);
     setCancion((c) => ({ ...c, [campo]: valor }));
+  };
 
   const falta = !cancion.titulo.trim()
     ? 'Falta el título.'
@@ -56,6 +79,24 @@ export function EditorDeCancion({ inicial }: { inicial?: CancionEditable }) {
       : total === 0
         ? 'Falta la letra.'
         : error;
+
+  const aviso = (intento && falta) || rechazo;
+
+  const guardar = async () => {
+    setIntento(true);
+    if (falta || guardando) return;
+    setGuardando(true);
+    setRechazo(null);
+    try {
+      const cuerpo = paraGuardar(cancion);
+      if (id) await enviarJson(`/api/canciones/${id}`, 'PUT', cuerpo);
+      else await enviarJson('/api/canciones', 'POST', cuerpo);
+      router.push('/operador');
+    } catch (e) {
+      setRechazo(e instanceof Error ? e.message : 'No se pudo guardar');
+      setGuardando(false);
+    }
+  };
 
   useEffect(() => {
     activa.current?.scrollIntoView({ block: 'nearest' });
@@ -72,7 +113,7 @@ export function EditorDeCancion({ inicial }: { inicial?: CancionEditable }) {
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        setIntento(true);
+        void guardar();
       }}
       className="cabina grid min-h-dvh gap-px bg-costura grid-cols-[minmax(0,1fr)] lg:h-dvh lg:grid-cols-[19rem_minmax(0,1fr)_21rem] lg:grid-rows-[auto_minmax(0,1fr)]"
     >
@@ -82,19 +123,16 @@ export function EditorDeCancion({ inicial }: { inicial?: CancionEditable }) {
           {inicial ? 'Editar canción' : 'Nueva canción'}
         </h1>
         <div className="ml-auto flex flex-wrap items-center gap-3 font-semibold">
-          {intento && (
-            <p
-              role="alert"
-              className={`text-sm font-medium ${falta ? 'text-aviso' : 'text-tenue'}`}
-            >
-              {falta ?? 'Todo listo. El guardado se conectará más adelante.'}
+          {aviso && (
+            <p role="alert" className="text-sm font-medium text-aviso">
+              {aviso}
             </p>
           )}
           <Link href="/operador" className={`${botonSecundario} hover:bg-relieve`}>
             Volver
           </Link>
-          <button type="submit" className={botonPrincipal}>
-            Guardar canción
+          <button type="submit" disabled={guardando} className={botonPrincipal}>
+            {guardando ? 'Guardando…' : 'Guardar canción'}
           </button>
         </div>
       </header>
@@ -172,7 +210,7 @@ export function EditorDeCancion({ inicial }: { inicial?: CancionEditable }) {
             ))}
           </div>
           <p className="mt-1.5 text-sm text-tenue">
-            {cancion.fondo === '' ? 'Usará el que esté en pantalla.' : fondo.nombre}
+            {fondos.find((f) => f.id === cancion.fondo)?.nombre ?? 'Usará el que esté en pantalla.'}
           </p>
         </fieldset>
       </aside>

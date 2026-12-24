@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { type Fondo, fondosIncluidos, prepararFondo } from './fondos';
+import { pedir } from './pedir';
 
 interface FondoGuardado {
   id: string;
@@ -12,13 +13,6 @@ const aFondo = ({ id, nombre, tipo }: FondoGuardado): Fondo => ({
   nombre,
   archivo: { tipo, url: `/api/fondos/${id}/archivo`, miniatura: `/api/fondos/${id}/miniatura` },
 });
-
-async function pedir(ruta: string, opciones?: RequestInit): Promise<Response> {
-  const respuesta = await fetch(ruta, opciones);
-  if (respuesta.ok) return respuesta;
-  const cuerpo = (await respuesta.json().catch(() => null)) as { message?: string } | null;
-  throw new Error(cuerpo?.message ?? 'El servidor no pudo completar la acción');
-}
 
 /** Los cuatro incluidos y los que están guardados en la carpeta de archivos. */
 export function useFondos() {

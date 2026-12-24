@@ -31,4 +31,4 @@ async function reenviar(peticion: Request): Promise<Response> {
   }
 }
 
-export { reenviar as DELETE, reenviar as GET, reenviar as POST };
+export { reenviar as DELETE, reenviar as GET, reenviar as POST, reenviar as PUT };

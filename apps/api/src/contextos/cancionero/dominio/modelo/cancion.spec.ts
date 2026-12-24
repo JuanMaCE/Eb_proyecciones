@@ -22,6 +22,23 @@ describe('Cancion', () => {
     expect(() => Cancion.crear('1', { ...base, titulo: ' ' })).toThrow(DatoInvalido);
     expect(() => Cancion.crear('1', { ...base, coautorIds: ['a'] })).toThrow(DatoInvalido);
   });
+
+  it('al editar exige lo mismo que al crear, y si falla no cambia nada', () => {
+    const cancion = Cancion.crear('1', base);
+    expect(() => cancion.editar({ ...base, titulo: ' ' })).toThrow(DatoInvalido);
+    expect(cancion.datos.titulo).toBe('Mi canción');
+    cancion.editar({ ...base, titulo: 'Otra' });
+    expect(cancion.datos.titulo).toBe('Otra');
+  });
+
+  it('asigna y quita el fondo', () => {
+    const cancion = Cancion.crear('1', base);
+    cancion.asignarFondo('aurora');
+    expect(cancion.datos.fondoId).toBe('aurora');
+    expect(() => cancion.asignarFondo('')).toThrow(DatoInvalido);
+    cancion.asignarFondo(undefined);
+    expect(cancion.datos.fondoId).toBeUndefined();
+  });
 });
 
 describe('Datos musicales', () => {

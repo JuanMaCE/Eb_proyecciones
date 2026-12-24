@@ -4,19 +4,22 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { BuscadorDeFrase } from '@/maqueta/buscador-de-frase';
 import { DialogoCorregir } from '@/maqueta/corregir';
-import { canciones, type Diapositiva, HOY, listasIniciales } from '@/maqueta/datos';
+import { type Cancion, type Diapositiva, fechaDeHoy } from '@/maqueta/datos';
 import { botonDeBarra, botonPrincipal, botonSecundario, entrada, franja } from '@/maqueta/estilos';
 import { Escena } from '@/maqueta/escena';
 import { DialogoExportar } from '@/maqueta/exportar';
 import { buscarFondo, fondoInicial } from '@/maqueta/fondos';
 import { Icono, TRAZOS } from '@/maqueta/iconos';
 import { ListaDelDia } from '@/maqueta/lista-del-dia';
+import { useCanciones } from '@/maqueta/use-canciones';
 import { useFondos } from '@/maqueta/use-fondos';
+import { useListas } from '@/maqueta/use-listas';
 import { VistaFondos } from '@/maqueta/vista-fondos';
 import { useProyector } from '@/maqueta/use-proyector';
 
 interface Posicion {
-  cancion: number;
+  /** Id de la canción. */
+  cancion: string;
   diapositiva: number;
 }
 
@@ -40,16 +43,20 @@ const simplificar = (texto: string): string =>
     .trim();
 
 export default function Operador() {
-  const [biblioteca, setBiblioteca] = useState(canciones);
-  const [vista, setVista] = useState<'cancion' | 'todas' | 'fondos'>('cancion');
+  const guardadas = useCanciones();
+  const biblioteca = guardadas.canciones;
+  const [elegida, setVista] = useState<'cancion' | 'todas' | 'fondos'>('todas');
   const [busqueda, setBusqueda] = useState('');
   const [frase, setFrase] = useState('');
   const [candidata, setCandidata] = useState(0);
-  const [fecha, setFecha] = useState(HOY);
-  const [listas, setListas] = useState(listasIniciales);
-  const [abierta, setAbierta] = useState(0);
+  // Se fija al abrir: si el evento pasa de medianoche, la lista no cambia sola.
+  const [hoy, setHoy] = useState('');
+  const [fecha, setFecha] = useState('');
+  const planeadas = useListas();
+  const { listas } = planeadas;
+  const [abierta, setAbierta] = useState<string | null>(null);
   // Lo que ve el público no cambia al abrir otra canción, solo al elegir una diapositiva.
-  const [vivo, setVivo] = useState<Posicion>({ cancion: 0, diapositiva: 0 });
+  const [vivo, setVivo] = useState<Posicion | null>(null);
   const [corrigiendo, setCorrigiendo] = useState<Posicion | null>(null);
   const guardado = useFondos();
   const { fondos } = guardado;
@@ -62,34 +69,40 @@ export default function Operador() {
   const exportar = useRef<HTMLDialogElement>(null);
 
   const lista = listas[fecha] ?? [];
-  const cancion = biblioteca[abierta];
+  const buscarCancion = (id: string | null | undefined) => biblioteca.find((c) => c.id === id);
+  const cancion = buscarCancion(abierta);
+  // Sin canción abierta no hay nada que mostrar en su vista.
+  const vista = elegida === 'cancion' && !cancion ? 'todas' : elegida;
   const fondo = buscarFondo(fondos, idDeFondo);
-  const abiertaEnVivo = abierta === vivo.cancion;
-  const fondoDeAbierta = abiertaEnVivo ? fondo : buscarFondo(fondos, cancion?.fondo ?? idDeFondo);
+  /** Una canción puede recordar un fondo que ya se eliminó. */
+  const fondoPropio = (c: Cancion | undefined) => fondos.find((f) => f.id === c?.fondo)?.id;
+  const abiertaEnVivo = cancion !== undefined && abierta === vivo?.cancion;
+  const fondoDeAbierta = abiertaEnVivo ? fondo : buscarFondo(fondos, fondoPropio(cancion) ?? idDeFondo);
   const secciones = agrupar(cancion?.diapositivas ?? []);
   const buscado = simplificar(frase);
   const coincidencias = (cancion?.diapositivas ?? []).flatMap((d, i) =>
     buscado && simplificar(`${d.seccion} ${d.lineas.join(' ')}`).includes(buscado) ? [i] : [],
   );
 
-  const enVivo = biblioteca[vivo.cancion]?.diapositivas ?? [];
-  const siguiente = enVivo[vivo.diapositiva + 1];
-  const lineas = sinLetra ? [] : (enVivo[vivo.diapositiva]?.lineas ?? []);
-  const cancionSiguiente = lista[lista.indexOf(vivo.cancion) + 1];
-  const siguienteAbierta = vista === 'cancion' && cancionSiguiente === abierta;
+  const enVivo = buscarCancion(vivo?.cancion)?.diapositivas ?? [];
+  const siguiente = vivo ? enVivo[vivo.diapositiva + 1] : undefined;
+  const lineas = sinLetra || !vivo ? [] : (enVivo[vivo.diapositiva]?.lineas ?? []);
+  const cancionSiguiente = lista[vivo ? lista.indexOf(vivo.cancion) + 1 : 0];
+  const siguienteAbierta =
+    vista === 'cancion' && cancionSiguiente !== undefined && cancionSiguiente === abierta;
 
   const conectado = useProyector({ lineas, fondo, negro, logo });
 
-  const abrir = (indice: number) => {
-    setAbierta(indice);
+  const abrir = (id: string) => {
+    setAbierta(id);
     setFrase('');
     setCandidata(0);
     setVista('cancion');
   };
   const proyectar = (posicion: Posicion) => {
     // El fondo de la canción entra al empezarla; después se puede cambiar a mano.
-    if (posicion.cancion !== vivo.cancion) {
-      setFondo(biblioteca[posicion.cancion]?.fondo ?? idDeFondo);
+    if (posicion.cancion !== vivo?.cancion) {
+      setFondo(fondoPropio(buscarCancion(posicion.cancion)) ?? idDeFondo);
     }
     setVivo(posicion);
   };
@@ -98,31 +111,22 @@ export default function Operador() {
     if (siguienteAbierta) proyectar({ cancion: cancionSiguiente, diapositiva: 0 });
     else abrir(cancionSiguiente);
   };
-  const cambiarLista = (nueva: number[]) => setListas((l) => ({ ...l, [fecha]: nueva }));
-  const alternarEnLista = (indice: number) =>
-    cambiarLista(lista.includes(indice) ? lista.filter((i) => i !== indice) : [...lista, indice]);
-  const cambiarFondoDeCancion = (nuevo: string | undefined) => {
-    setBiblioteca((b) => b.map((c, i) => (i === abierta ? { ...c, fondo: nuevo } : c)));
-    if (abiertaEnVivo && nuevo !== undefined) setFondo(nuevo);
+  const cambiarLista = (nueva: string[]) => planeadas.guardar(fecha, nueva);
+  const alternarEnLista = (id: string) =>
+    cambiarLista(lista.includes(id) ? lista.filter((i) => i !== id) : [...lista, id]);
+  const cambiarFondoDeCancion = (id: string, nuevo: string | null) => {
+    void guardadas.asignarFondo(id, nuevo);
+    if (abiertaEnVivo && nuevo !== null) setFondo(nuevo);
   };
   const eliminarFondo = async (id: string) => {
     await guardado.eliminar(id);
     setFondo((actual) => (actual === id ? fondoInicial.id : actual));
-    setBiblioteca((b) => b.map((c) => (c.fondo === id ? { ...c, fondo: undefined } : c)));
   };
-  const corregir = (posicion: Posicion, nuevas: string[]) =>
-    setBiblioteca((b) =>
-      b.map((c, i) =>
-        i === posicion.cancion
-          ? {
-              ...c,
-              diapositivas: c.diapositivas.map((d, j) =>
-                j === posicion.diapositiva ? { ...d, lineas: nuevas } : d,
-              ),
-            }
-          : c,
-      ),
-    );
+
+  useEffect(() => {
+    setHoy(fechaDeHoy());
+    setFecha(fechaDeHoy());
+  }, []);
 
   // Sin dependencias a propósito: los atajos usan siempre el estado más reciente.
   useEffect(() => {
@@ -139,10 +143,13 @@ export default function Operador() {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
 
       const mover = (paso: number) =>
-        setVivo((v) => ({
-          ...v,
-          diapositiva: Math.min(Math.max(v.diapositiva + paso, 0), enVivo.length - 1),
-        }));
+        setVivo(
+          (v) =>
+            v && {
+              ...v,
+              diapositiva: Math.min(Math.max(v.diapositiva + paso, 0), enVivo.length - 1),
+            },
+        );
       if (tecla === 'arrowright' || tecla === 'arrowdown') mover(1);
       else if (tecla === 'arrowleft' || tecla === 'arrowup') mover(-1);
       else if (tecla === 'n') setNegro(!negro);
@@ -157,16 +164,15 @@ export default function Operador() {
     return () => window.removeEventListener('keydown', alPulsar);
   });
 
-  const encontradas = biblioteca
-    .map((c, indice) => ({ ...c, indice }))
-    .filter((c) =>
-      simplificar(
-        [c.titulo, c.autor, ...c.diapositivas.flatMap((d) => d.lineas)].join(' '),
-      ).includes(simplificar(busqueda)),
-    );
-  const nombreDeLista = fecha === HOY ? 'la lista de hoy' : 'la lista';
+  const encontradas = biblioteca.filter((c) =>
+    simplificar([c.titulo, c.autor, ...c.diapositivas.flatMap((d) => d.lineas)].join(' ')).includes(
+      simplificar(busqueda),
+    ),
+  );
+  const errorAlGuardar = guardadas.error ?? planeadas.error;
+  const nombreDeLista = fecha === hoy ? 'la lista de hoy' : 'la lista';
   const enCorreccion =
-    corrigiendo && biblioteca[corrigiendo.cancion]?.diapositivas[corrigiendo.diapositiva];
+    corrigiendo && buscarCancion(corrigiendo.cancion)?.diapositivas[corrigiendo.diapositiva];
 
   return (
     <div
@@ -238,12 +244,15 @@ export default function Operador() {
         </div>
         <ListaDelDia
           fecha={fecha}
+          hoy={hoy}
+          estado={planeadas.estado}
+          alReintentar={() => void planeadas.cargar()}
           alCambiarFecha={setFecha}
           listas={listas}
           alCambiarLista={cambiarLista}
           biblioteca={biblioteca}
           abierta={vista === 'cancion' ? abierta : null}
-          enVivo={vivo.cancion}
+          enVivo={vivo?.cancion}
           alAbrir={abrir}
         />
         <Link
@@ -291,12 +300,12 @@ export default function Operador() {
           <ul className="min-h-0 flex-1 overflow-y-auto">
             {encontradas.map((c) => (
               <li
-                key={c.indice}
+                key={c.id}
                 className="flex flex-wrap items-center gap-x-3 border-b border-costura/70 pr-5 hover:bg-panel"
               >
                 <button
                   type="button"
-                  onClick={() => abrir(c.indice)}
+                  onClick={() => abrir(c.id)}
                   className="flex min-w-0 flex-1 items-center gap-4 py-2 pl-5 text-left -outline-offset-2"
                 >
                   <span className="min-w-0 flex-1">
@@ -310,33 +319,53 @@ export default function Operador() {
                 </button>
                 <BotonDeLista
                   nombre={nombreDeLista}
-                  enLista={lista.includes(c.indice)}
-                  alPulsar={() => alternarEnLista(c.indice)}
+                  bloqueado={planeadas.estado !== 'lista'}
+                  enLista={lista.includes(c.id)}
+                  alPulsar={() => alternarEnLista(c.id)}
                 />
               </li>
             ))}
             {encontradas.length === 0 && (
-              <li className="p-5 text-tenue">Ninguna canción coincide con “{busqueda}”.</li>
+              <li className="p-5 text-tenue">
+                {guardadas.estado === 'cargando' ? (
+                  'Cargando canciones…'
+                ) : guardadas.estado === 'sin-cargar' ? (
+                  <>
+                    No se pudieron cargar las canciones.{' '}
+                    <button
+                      type="button"
+                      onClick={() => void guardadas.cargar()}
+                      className="font-semibold text-tinta underline"
+                    >
+                      Reintentar
+                    </button>
+                  </>
+                ) : busqueda ? (
+                  `Ninguna canción coincide con “${busqueda}”.`
+                ) : (
+                  'Todavía no hay canciones guardadas.'
+                )}
+              </li>
             )}
           </ul>
         </main>
-      ) : (
+      ) : cancion ? (
         <main className="flex min-h-0 flex-col bg-cabina">
           <div className="border-b border-costura bg-cabecera px-5 pt-3.5 pb-3">
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
               <div className="min-w-0">
                 <h2 className="truncate text-2xl leading-7 font-bold tracking-tight">
-                  {cancion?.titulo}
+                  {cancion.titulo}
                 </h2>
-                <p className="truncate text-sm text-tenue">{cancion?.autor}</p>
+                <p className="truncate text-sm text-tenue">{cancion.autor}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                 <dl className="mr-1 flex overflow-hidden rounded-md border border-costura bg-barra/60 shadow-hundido">
-                  <Dato nombre="Tono" valor={cancion?.tono} />
-                  <Dato nombre="Tempo" valor={cancion?.tempo} />
+                  <Dato nombre="Tono" valor={cancion.tono} />
+                  <Dato nombre="Tempo" valor={cancion.tempo} />
                 </dl>
                 <Link
-                  href={`/canciones/editar?cancion=${abierta}`}
+                  href={`/canciones/editar?cancion=${cancion.id}`}
                   className={`${botonSecundario} flex items-center gap-2 hover:bg-relieve`}
                 >
                   <Icono trazo={TRAZOS.lapiz} className="size-4" />
@@ -344,8 +373,9 @@ export default function Operador() {
                 </Link>
                 <BotonDeLista
                   nombre={nombreDeLista}
-                  enLista={lista.includes(abierta)}
-                  alPulsar={() => alternarEnLista(abierta)}
+                  bloqueado={planeadas.estado !== 'lista'}
+                  enLista={lista.includes(cancion.id)}
+                  alPulsar={() => alternarEnLista(cancion.id)}
                 />
               </div>
             </div>
@@ -359,8 +389,8 @@ export default function Operador() {
                   <button
                     key={n}
                     type="button"
-                    aria-current={abiertaEnVivo && s.indices.includes(vivo.diapositiva)}
-                    onClick={() => proyectar({ cancion: abierta, diapositiva: s.indices[0] ?? 0 })}
+                    aria-current={abiertaEnVivo && s.indices.includes(vivo?.diapositiva ?? -1)}
+                    onClick={() => proyectar({ cancion: cancion.id, diapositiva: s.indices[0] ?? 0 })}
                     className="h-[2.125rem] bg-panel px-3.5 text-[0.8125rem] font-semibold text-tenue -outline-offset-2 transition-colors duration-150 hover:bg-relieve hover:text-tinta aria-[current=true]:bg-zafiro aria-[current=true]:text-white"
                   >
                     {s.nombre}
@@ -378,7 +408,7 @@ export default function Operador() {
                 alElegir={setCandidata}
                 total={coincidencias.length}
                 alProyectar={() => {
-                  proyectar({ cancion: abierta, diapositiva: coincidencias[candidata] ?? 0 });
+                  proyectar({ cancion: cancion.id, diapositiva: coincidencias[candidata] ?? 0 });
                   setFrase('');
                   setCandidata(0);
                 }}
@@ -392,8 +422,8 @@ export default function Operador() {
               gridTemplateColumns: `repeat(auto-fill, minmax(min(${tamano}px, 100%), 1fr))`,
             }}
           >
-            {cancion?.diapositivas.map((d, i) => {
-              const alAire = abiertaEnVivo && i === vivo.diapositiva;
+            {cancion.diapositivas.map((d, i) => {
+              const alAire = abiertaEnVivo && i === vivo?.diapositiva;
               const esCandidata = coincidencias[candidata] === i;
               const descartada = buscado !== '' && !coincidencias.includes(i);
               const abreSeccion = cancion.diapositivas[i - 1]?.seccion !== d.seccion;
@@ -402,7 +432,7 @@ export default function Operador() {
                   <button
                     type="button"
                     aria-pressed={alAire}
-                    onClick={() => proyectar({ cancion: abierta, diapositiva: i })}
+                    onClick={() => proyectar({ cancion: cancion.id, diapositiva: i })}
                     className={`block w-full overflow-hidden rounded-sm text-left shadow-md shadow-black/40 ring-costura ${
                       esCandidata
                         ? 'ring-3 ring-white'
@@ -434,7 +464,7 @@ export default function Operador() {
                     type="button"
                     aria-label={`Corregir ${d.seccion}, diapositiva ${i + 1}`}
                     title="Corregir"
-                    onClick={() => setCorrigiendo({ cancion: abierta, diapositiva: i })}
+                    onClick={() => setCorrigiendo({ cancion: cancion.id, diapositiva: i })}
                     className="absolute top-1.5 right-1.5 rounded-sm bg-barra/85 p-1.5 opacity-0 group-hover:opacity-100 hover:bg-zafiro focus-visible:opacity-100 pointer-coarse:opacity-100"
                   >
                     <Icono trazo={TRAZOS.lapiz} className="size-3.5" />
@@ -448,9 +478,9 @@ export default function Operador() {
             <label className="flex items-center gap-2.5">
               Fondo de esta canción
               <select
-                value={cancion?.fondo ?? ''}
+                value={fondoPropio(cancion) ?? ''}
                 onChange={(e) => {
-                  cambiarFondoDeCancion(e.target.value || undefined);
+                  cambiarFondoDeCancion(cancion.id, e.target.value || null);
                   // Al soltarlo, las flechas vuelven a mover las diapositivas.
                   e.currentTarget.blur();
                 }}
@@ -478,7 +508,7 @@ export default function Operador() {
             </label>
           </div>
         </main>
-      )}
+      ) : null}
 
       <aside className="flex min-h-0 flex-col bg-lateral lg:overflow-y-auto">
         <div className={`${franja} border-t-0`}>
@@ -533,7 +563,11 @@ export default function Operador() {
 
         <section className="px-4 py-3">
           <h2 className="mb-1 text-xs font-semibold text-tenue">
-            {siguiente ? `Sigue ${siguiente.seccion}` : 'Fin de la canción'}
+            {siguiente
+              ? `Sigue ${siguiente.seccion}`
+              : vivo
+                ? 'Fin de la canción'
+                : 'Elige una diapositiva para empezar'}
           </h2>
           <p className="min-h-11 leading-snug font-medium">
             {siguiente?.lineas.map((l, i) => (
@@ -582,7 +616,7 @@ export default function Operador() {
                   {siguienteAbierta ? 'Proyectar canción' : 'Siguiente canción'}
                 </span>
                 <span className="block truncate text-[0.9375rem] leading-5 font-semibold">
-                  {biblioteca[cancionSiguiente]?.titulo}
+                  {buscarCancion(cancionSiguiente)?.titulo}
                 </span>
               </span>
               <kbd>S</kbd>
@@ -599,16 +633,38 @@ export default function Operador() {
         </div>
       </aside>
 
-      <DialogoExportar ref={exportar} />
+      {errorAlGuardar && (
+        <div
+          role="alert"
+          className="fixed bottom-4 left-1/2 z-10 flex max-w-xl -translate-x-1/2 items-center gap-4 rounded-md border border-aviso bg-barra px-4 py-3 text-sm font-medium shadow-2xl shadow-black/60"
+        >
+          {errorAlGuardar}
+          <button
+            type="button"
+            onClick={() => {
+              guardadas.descartarError();
+              planeadas.descartarError();
+            }}
+            className="font-bold underline"
+          >
+            Cerrar
+          </button>
+        </div>
+      )}
+      <DialogoExportar ref={exportar} canciones={biblioteca} />
       {corrigiendo && enCorreccion && (
         <DialogoCorregir
           seccion={enCorreccion.seccion}
           lineas={enCorreccion.lineas}
           fondo={corrigiendo.cancion === abierta ? fondoDeAbierta : fondo}
           enVivo={
-            corrigiendo.cancion === vivo.cancion && corrigiendo.diapositiva === vivo.diapositiva
+            corrigiendo.cancion === vivo?.cancion &&
+            enVivo[vivo.diapositiva]?.seccion === enCorreccion.seccion &&
+            enVivo[vivo.diapositiva]?.indice === enCorreccion.indice
           }
-          alGuardar={(nuevas) => corregir(corrigiendo, nuevas)}
+          alGuardar={(nuevas) =>
+            void guardadas.corregir(corrigiendo.cancion, enCorreccion, nuevas)
+          }
           alCerrar={() => setCorrigiendo(null)}
         />
       )}
@@ -616,21 +672,27 @@ export default function Operador() {
   );
 }
 
-function Dato({ nombre, valor }: { nombre: string; valor: string | number | undefined }) {
+function Dato({ nombre, valor }: { nombre: string; valor: string | number | null }) {
   return (
     <div className="flex items-baseline gap-1.5 border-costura px-3 py-1.5 not-first:border-l">
       <dt className="text-xs font-medium text-tenue">{nombre}</dt>
-      <dd className="font-bold tabular-nums">{valor}</dd>
+      <dd className="font-bold tabular-nums">{valor ?? '–'}</dd>
     </div>
   );
 }
 
-function BotonDeLista(props: { nombre: string; enLista: boolean; alPulsar: () => void }) {
+function BotonDeLista(props: {
+  nombre: string;
+  bloqueado: boolean;
+  enLista: boolean;
+  alPulsar: () => void;
+}) {
   return (
     <button
       type="button"
+      disabled={props.bloqueado}
       onClick={props.alPulsar}
-      className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-[0.8125rem] font-semibold transition-colors duration-150 ${
+      className={`flex items-center gap-2 rounded-md px-3 py-1.5 disabled:opacity-50 text-[0.8125rem] font-semibold transition-colors duration-150 ${
         props.enLista
           ? 'text-tenue hover:bg-relieve hover:text-tinta'
           : 'bg-relieve shadow-filo hover:bg-zafiro'

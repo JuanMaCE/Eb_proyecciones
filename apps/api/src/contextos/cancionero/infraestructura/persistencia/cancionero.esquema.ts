@@ -47,6 +47,8 @@ export const canciones = pgTable(
     /** Pulsos por minuto. */
     tempo: integer('tempo'),
     youtubeUrl: text('youtube_url'),
+    /** Sin llave foránea: es de otro contexto, y los fondos incluidos en la web no tienen fila. */
+    fondoId: text('fondo_id'),
     creadaEn: timestamp('creada_en', { withTimezone: true }).notNull().defaultNow(),
     actualizadaEn: timestamp('actualizada_en', { withTimezone: true })
       .notNull()

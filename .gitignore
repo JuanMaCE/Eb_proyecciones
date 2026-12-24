@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.env
+*.log
+
+# Los fondos pesan mucho y pueden tener licencia: solo se guarda la estructura de carpetas.
+/files/**
+!/files/*/
+!/files/*/.gitkeep
+/files/.temporales/

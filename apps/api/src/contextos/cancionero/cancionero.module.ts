@@ -1,0 +1,36 @@
+import { Module } from '@nestjs/common';
+import { CrearCancion } from './aplicacion/casos-de-uso/crear-cancion';
+import { ObtenerCancion } from './aplicacion/casos-de-uso/obtener-cancion';
+import {
+  REPOSITORIO_DE_AUTORES,
+  type RepositorioDeAutores,
+} from './dominio/puertos/repositorio-de-autores';
+import {
+  REPOSITORIO_DE_CANCIONES,
+  type RepositorioDeCanciones,
+} from './dominio/puertos/repositorio-de-canciones';
+import { CancionesController } from './infraestructura/http/canciones.controller';
+import { RepositorioDeAutoresDrizzle } from './infraestructura/persistencia/repositorio-de-autores.drizzle';
+import { RepositorioDeCancionesDrizzle } from './infraestructura/persistencia/repositorio-de-canciones.drizzle';
+
+const REPOSITORIOS = [REPOSITORIO_DE_CANCIONES, REPOSITORIO_DE_AUTORES];
+
+/** Raíz de composición del contexto: aquí se enlaza cada puerto con su adaptador. */
+@Module({
+  controllers: [CancionesController],
+  providers: [
+    { provide: REPOSITORIO_DE_CANCIONES, useClass: RepositorioDeCancionesDrizzle },
+    { provide: REPOSITORIO_DE_AUTORES, useClass: RepositorioDeAutoresDrizzle },
+    {
+      provide: CrearCancion,
+      useFactory: (c: RepositorioDeCanciones, a: RepositorioDeAutores) => new CrearCancion(c, a),
+      inject: REPOSITORIOS,
+    },
+    {
+      provide: ObtenerCancion,
+      useFactory: (c: RepositorioDeCanciones, a: RepositorioDeAutores) => new ObtenerCancion(c, a),
+      inject: REPOSITORIOS,
+    },
+  ],
+})
+export class CancioneroModule {}

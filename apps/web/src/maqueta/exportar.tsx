@@ -1,0 +1,80 @@
+'use client';
+
+import { type RefObject, useState } from 'react';
+import { botonPrincipal, botonSecundario } from './estilos';
+import { canciones } from './datos';
+
+const todas = canciones.map((_, i) => i);
+
+/** Solo diseño: el botón final cierra la ventana, todavía no descarga el archivo. */
+export function DialogoExportar({ ref }: { ref: RefObject<HTMLDialogElement | null> }) {
+  const [elegidas, setElegidas] = useState(todas);
+  const cantidad = elegidas.length;
+
+  const alternar = (indice: number) =>
+    setElegidas((e) => (e.includes(indice) ? e.filter((i) => i !== indice) : [...e, indice]));
+
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby="titulo-exportar"
+      className="ventana-animada m-auto w-full max-w-lg rounded-xl border border-relieve bg-lateral shadow-2xl shadow-black/60 text-tinta backdrop:bg-barra/80"
+    >
+      <form method="dialog" className="flex max-h-[80dvh] flex-col">
+        <div className="p-6 pb-4">
+          <h2 id="titulo-exportar" className="text-xl font-bold tracking-tight">
+            Exportar canciones
+          </h2>
+          <p className="mt-1 text-tenue">
+            Se guardan en un archivo JSON con su letra, autores, tono, tempo y enlace de YouTube.
+          </p>
+        </div>
+
+        <label className="flex cursor-pointer items-center gap-3 border-y border-relieve bg-panel px-6 py-3 font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-tinta">
+          <input
+            type="checkbox"
+            className="size-5 accent-zafiro outline-none"
+            checked={cantidad === todas.length}
+            ref={(casilla) => {
+              if (casilla) casilla.indeterminate = cantidad > 0 && cantidad < todas.length;
+            }}
+            onChange={(e) => setElegidas(e.target.checked ? todas : [])}
+          />
+          Todas las canciones
+          <span className="ml-auto font-medium text-tenue">
+            {cantidad} de {todas.length}
+          </span>
+        </label>
+
+        <ul className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+          {canciones.map((c, i) => (
+            <li key={i}>
+              <label className="flex cursor-pointer items-center gap-3 rounded-md px-3 py-1.5 hover:bg-relieve/60 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-tinta">
+                <input
+                  type="checkbox"
+                  className="size-5 shrink-0 accent-zafiro outline-none"
+                  checked={elegidas.includes(i)}
+                  onChange={() => alternar(i)}
+                />
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">{c.titulo}</span>
+                  <span className="block truncate text-sm text-tenue">{c.autor}</span>
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+
+        <div className="flex justify-end gap-3 border-t border-relieve p-5 font-semibold">
+          {/* No es de envío: así Enter exporta en lugar de cancelar. */}
+          <button type="button" onClick={() => ref.current?.close()} className={botonSecundario}>
+            Cancelar
+          </button>
+          <button type="submit" disabled={cantidad === 0} className={botonPrincipal}>
+            {cantidad === 1 ? 'Exportar 1 canción' : `Exportar ${cantidad} canciones`}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
+}

@@ -1,0 +1,257 @@
+'use client';
+
+import Link from 'next/link';
+import { type InputHTMLAttributes, useEffect, useRef, useState } from 'react';
+import { botonPrincipal, botonSecundario } from './estilos';
+import { buscarFondo } from './fondos';
+import { EditorDeLetra } from './editor-de-letra';
+import { Escena } from './escena';
+import { useFondos } from './use-fondos';
+import { interpretarLetra } from './interpretar-letra';
+
+export interface CancionEditable {
+  titulo: string;
+  autor: string;
+  invitados: string;
+  tono: string;
+  tempo: string;
+  youtube: string;
+  fondo: string;
+  letra: string;
+}
+
+const VACIA: CancionEditable = {
+  titulo: '',
+  autor: '',
+  invitados: '',
+  tono: '',
+  tempo: '',
+  youtube: '',
+  fondo: '',
+  letra: '',
+};
+
+const NOTAS = 'C C# Db D Eb E F F# Gb G G# Ab A Bb B'.split(' ');
+const estiloCampo =
+  'mt-1.5 w-full rounded-md border border-costura bg-barra/80 shadow-hundido px-3 py-2 text-base text-tinta placeholder:text-tenue/70 aria-invalid:border-aviso';
+
+export function EditorDeCancion({ inicial }: { inicial?: CancionEditable }) {
+  const [cancion, setCancion] = useState(inicial ?? VACIA);
+  const [lineaDelCursor, setLineaDelCursor] = useState(-1);
+  const [intento, setIntento] = useState(false);
+  const letra = useRef<HTMLTextAreaElement>(null);
+  const activa = useRef<HTMLButtonElement>(null);
+
+  const { bloques, error } = interpretarLetra(cancion.letra);
+  const total = bloques.reduce((n, b) => n + b.diapositivas.length, 0);
+  const { fondos } = useFondos();
+  const fondo = buscarFondo(fondos, cancion.fondo);
+  const cambiar = (campo: keyof CancionEditable) => (valor: string) =>
+    setCancion((c) => ({ ...c, [campo]: valor }));
+
+  const falta = !cancion.titulo.trim()
+    ? 'Falta el título.'
+    : !cancion.autor.trim()
+      ? 'Falta el autor.'
+      : total === 0
+        ? 'Falta la letra.'
+        : error;
+
+  useEffect(() => {
+    activa.current?.scrollIntoView({ block: 'nearest' });
+  }, [lineaDelCursor]);
+
+  const irALinea = (linea: number) => {
+    const inicio = cancion.letra.split('\n').slice(0, linea).join('\n').length + (linea ? 1 : 0);
+    letra.current?.focus();
+    letra.current?.setSelectionRange(inicio, inicio);
+  };
+
+  return (
+    <form
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        setIntento(true);
+      }}
+      className="cabina grid min-h-dvh gap-px bg-costura grid-cols-[minmax(0,1fr)] lg:h-dvh lg:grid-cols-[19rem_minmax(0,1fr)_21rem] lg:grid-rows-[auto_minmax(0,1fr)]"
+    >
+      <header className="flex flex-wrap items-center gap-x-5 gap-y-3 bg-barra px-4 py-2 lg:col-span-3">
+        <img src="/logo.png" alt="En Bendición, iglesia cristiana" className="ml-3 h-12" />
+        <h1 className="text-xl font-bold tracking-tight">
+          {inicial ? 'Editar canción' : 'Nueva canción'}
+        </h1>
+        <div className="ml-auto flex flex-wrap items-center gap-3 font-semibold">
+          {intento && (
+            <p
+              role="alert"
+              className={`text-sm font-medium ${falta ? 'text-aviso' : 'text-tenue'}`}
+            >
+              {falta ?? 'Todo listo. El guardado se conectará más adelante.'}
+            </p>
+          )}
+          <Link href="/operador" className={`${botonSecundario} hover:bg-relieve`}>
+            Volver
+          </Link>
+          <button type="submit" className={botonPrincipal}>
+            Guardar canción
+          </button>
+        </div>
+      </header>
+
+      <aside className="space-y-4 bg-panel p-4 lg:overflow-y-auto">
+        <Campo
+          etiqueta="Título"
+          valor={cancion.titulo}
+          alCambiar={cambiar('titulo')}
+          aria-invalid={intento && !cancion.titulo.trim()}
+          autoFocus={!inicial}
+        />
+        <Campo
+          etiqueta="Autor de la versión"
+          valor={cancion.autor}
+          alCambiar={cambiar('autor')}
+          aria-invalid={intento && !cancion.autor.trim()}
+        />
+        <Campo
+          etiqueta="Invitados"
+          valor={cancion.invitados}
+          alCambiar={cambiar('invitados')}
+          placeholder="Separados por comas"
+        />
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block text-sm text-tenue">
+            Tono
+            <select
+              value={cancion.tono}
+              onChange={(e) => cambiar('tono')(e.target.value)}
+              className={estiloCampo}
+            >
+              <option value="">Sin tono</option>
+              <optgroup label="Mayores">
+                {NOTAS.map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </optgroup>
+              <optgroup label="Menores">
+                {NOTAS.map((n) => (
+                  <option key={n}>{`${n}m`}</option>
+                ))}
+              </optgroup>
+            </select>
+          </label>
+          <Campo
+            etiqueta="Tempo"
+            valor={cancion.tempo}
+            alCambiar={(v) => cambiar('tempo')(v.replace(/\D/g, '').slice(0, 3))}
+            inputMode="numeric"
+            placeholder="BPM"
+          />
+        </div>
+        <Campo
+          etiqueta="Enlace de YouTube"
+          type="url"
+          valor={cancion.youtube}
+          alCambiar={cambiar('youtube')}
+        />
+        <fieldset>
+          <legend className="mb-1.5 text-sm text-tenue">Fondo</legend>
+          <div className="-m-1 grid max-h-44 grid-cols-4 gap-2 overflow-y-auto p-1">
+            {fondos.map((f) => (
+              <button
+                key={f.nombre}
+                type="button"
+                title={f.nombre}
+                aria-label={f.nombre}
+                aria-pressed={cancion.fondo === f.id}
+                onClick={() => cambiar('fondo')(cancion.fondo === f.id ? '' : f.id)}
+                className="overflow-hidden rounded-sm aria-pressed:ring-2 aria-pressed:ring-tinta"
+              >
+                <Escena lineas={[]} fondo={f} className="aspect-video" />
+              </button>
+            ))}
+          </div>
+          <p className="mt-1.5 text-sm text-tenue">
+            {cancion.fondo === '' ? 'Usará el que esté en pantalla.' : fondo.nombre}
+          </p>
+        </fieldset>
+      </aside>
+
+      <main className="flex min-h-0 flex-col bg-cabina">
+        <EditorDeLetra
+          ref={letra}
+          texto={cancion.letra}
+          bloques={bloques}
+          error={cancion.letra.trim() ? error : null}
+          alCambiar={cambiar('letra')}
+          alMoverCursor={setLineaDelCursor}
+        />
+      </main>
+
+      <aside aria-label="Vista previa" className="bg-lateral p-4 lg:overflow-y-auto">
+        <h2 className="flex items-baseline justify-between font-semibold">
+          Vista previa
+          <span className="text-sm font-medium text-tenue">
+            {total === 1 ? '1 diapositiva' : `${total} diapositivas`}
+          </span>
+        </h2>
+        {total === 0 && (
+          <p className="mt-3 text-tenue">Las diapositivas aparecerán aquí mientras escribes.</p>
+        )}
+        {bloques.map((b, n) => (
+          <section key={n} className="mt-4">
+            <h3 className="mb-1.5 text-sm font-semibold text-tenue">
+              {b.nombre}
+              {b.diapositivas.length === 0 &&
+                bloques.slice(0, n).some((a) => a.nombre === b.nombre) && (
+                  <span className="font-normal"> se repite</span>
+                )}
+            </h3>
+            <div className="space-y-3">
+              {b.diapositivas.map((d) => {
+                const conCursor = lineaDelCursor >= d.desde && lineaDelCursor <= d.hasta;
+                return (
+                  <button
+                    key={d.desde}
+                    ref={conCursor ? activa : null}
+                    type="button"
+                    title="Ir a esta parte de la letra"
+                    onClick={() => irALinea(d.desde)}
+                    className={`block w-full scroll-m-10 overflow-hidden rounded-md ${
+                      conCursor ? 'ring-3 ring-white' : 'hover:ring-2 hover:ring-tenue'
+                    }`}
+                  >
+                    <Escena lineas={d.lineas} fondo={fondo} className="aspect-video" />
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        ))}
+      </aside>
+    </form>
+  );
+}
+
+function Campo({
+  etiqueta,
+  valor,
+  alCambiar,
+  ...resto
+}: {
+  etiqueta: string;
+  valor: string;
+  alCambiar: (valor: string) => void;
+} & InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <label className="block text-sm text-tenue">
+      {etiqueta}
+      <input
+        {...resto}
+        value={valor}
+        onChange={(e) => alCambiar(e.target.value)}
+        className={estiloCampo}
+      />
+    </label>
+  );
+}

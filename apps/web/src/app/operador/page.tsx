@@ -1,0 +1,665 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
+import { BuscadorDeFrase } from '@/maqueta/buscador-de-frase';
+import { DialogoCorregir } from '@/maqueta/corregir';
+import { canciones, type Diapositiva, HOY, listasIniciales } from '@/maqueta/datos';
+import { botonDeBarra, botonPrincipal, botonSecundario, entrada, franja } from '@/maqueta/estilos';
+import { Escena } from '@/maqueta/escena';
+import { DialogoExportar } from '@/maqueta/exportar';
+import { buscarFondo, fondoInicial } from '@/maqueta/fondos';
+import { Icono, TRAZOS } from '@/maqueta/iconos';
+import { ListaDelDia } from '@/maqueta/lista-del-dia';
+import { useFondos } from '@/maqueta/use-fondos';
+import { VistaFondos } from '@/maqueta/vista-fondos';
+import { useProyector } from '@/maqueta/use-proyector';
+
+interface Posicion {
+  cancion: number;
+  diapositiva: number;
+}
+
+/** Une las diapositivas seguidas de una misma sección. */
+function agrupar(diapositivas: Diapositiva[]): { nombre: string; indices: number[] }[] {
+  return diapositivas.reduce<{ nombre: string; indices: number[] }[]>((grupos, d, i) => {
+    const ultimo = grupos.at(-1);
+    if (ultimo?.nombre === d.seccion) ultimo.indices.push(i);
+    else grupos.push({ nombre: d.seccion, indices: [i] });
+    return grupos;
+  }, []);
+}
+
+/** Compara sin mayúsculas, tildes ni signos: "aqui ahora" encuentra "Aquí, ahora". */
+const simplificar = (texto: string): string =>
+  texto
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+
+export default function Operador() {
+  const [biblioteca, setBiblioteca] = useState(canciones);
+  const [vista, setVista] = useState<'cancion' | 'todas' | 'fondos'>('cancion');
+  const [busqueda, setBusqueda] = useState('');
+  const [frase, setFrase] = useState('');
+  const [candidata, setCandidata] = useState(0);
+  const [fecha, setFecha] = useState(HOY);
+  const [listas, setListas] = useState(listasIniciales);
+  const [abierta, setAbierta] = useState(0);
+  // Lo que ve el público no cambia al abrir otra canción, solo al elegir una diapositiva.
+  const [vivo, setVivo] = useState<Posicion>({ cancion: 0, diapositiva: 0 });
+  const [corrigiendo, setCorrigiendo] = useState<Posicion | null>(null);
+  const guardado = useFondos();
+  const { fondos } = guardado;
+  const [idDeFondo, setFondo] = useState(fondoInicial.id);
+  const [negro, setNegro] = useState(false);
+  const [sinLetra, setSinLetra] = useState(false);
+  const [logo, setLogo] = useState(false);
+  const [tamano, setTamano] = useState(170);
+  const buscadorDeFrase = useRef<HTMLInputElement>(null);
+  const exportar = useRef<HTMLDialogElement>(null);
+
+  const lista = listas[fecha] ?? [];
+  const cancion = biblioteca[abierta];
+  const fondo = buscarFondo(fondos, idDeFondo);
+  const abiertaEnVivo = abierta === vivo.cancion;
+  const fondoDeAbierta = abiertaEnVivo ? fondo : buscarFondo(fondos, cancion?.fondo ?? idDeFondo);
+  const secciones = agrupar(cancion?.diapositivas ?? []);
+  const buscado = simplificar(frase);
+  const coincidencias = (cancion?.diapositivas ?? []).flatMap((d, i) =>
+    buscado && simplificar(`${d.seccion} ${d.lineas.join(' ')}`).includes(buscado) ? [i] : [],
+  );
+
+  const enVivo = biblioteca[vivo.cancion]?.diapositivas ?? [];
+  const siguiente = enVivo[vivo.diapositiva + 1];
+  const lineas = sinLetra ? [] : (enVivo[vivo.diapositiva]?.lineas ?? []);
+  const cancionSiguiente = lista[lista.indexOf(vivo.cancion) + 1];
+  const siguienteAbierta = vista === 'cancion' && cancionSiguiente === abierta;
+
+  const conectado = useProyector({ lineas, fondo, negro, logo });
+
+  const abrir = (indice: number) => {
+    setAbierta(indice);
+    setFrase('');
+    setCandidata(0);
+    setVista('cancion');
+  };
+  const proyectar = (posicion: Posicion) => {
+    // El fondo de la canción entra al empezarla; después se puede cambiar a mano.
+    if (posicion.cancion !== vivo.cancion) {
+      setFondo(biblioteca[posicion.cancion]?.fondo ?? idDeFondo);
+    }
+    setVivo(posicion);
+  };
+  const pasarASiguiente = () => {
+    if (cancionSiguiente === undefined) return;
+    if (siguienteAbierta) proyectar({ cancion: cancionSiguiente, diapositiva: 0 });
+    else abrir(cancionSiguiente);
+  };
+  const cambiarLista = (nueva: number[]) => setListas((l) => ({ ...l, [fecha]: nueva }));
+  const alternarEnLista = (indice: number) =>
+    cambiarLista(lista.includes(indice) ? lista.filter((i) => i !== indice) : [...lista, indice]);
+  const cambiarFondoDeCancion = (nuevo: string | undefined) => {
+    setBiblioteca((b) => b.map((c, i) => (i === abierta ? { ...c, fondo: nuevo } : c)));
+    if (abiertaEnVivo && nuevo !== undefined) setFondo(nuevo);
+  };
+  const eliminarFondo = async (id: string) => {
+    await guardado.eliminar(id);
+    setFondo((actual) => (actual === id ? fondoInicial.id : actual));
+    setBiblioteca((b) => b.map((c) => (c.fondo === id ? { ...c, fondo: undefined } : c)));
+  };
+  const corregir = (posicion: Posicion, nuevas: string[]) =>
+    setBiblioteca((b) =>
+      b.map((c, i) =>
+        i === posicion.cancion
+          ? {
+              ...c,
+              diapositivas: c.diapositivas.map((d, j) =>
+                j === posicion.diapositiva ? { ...d, lineas: nuevas } : d,
+              ),
+            }
+          : c,
+      ),
+    );
+
+  // Sin dependencias a propósito: los atajos usan siempre el estado más reciente.
+  useEffect(() => {
+    const alPulsar = (e: KeyboardEvent) => {
+      // Con una ventana abierta, el teclado no debe mover lo que ve el público.
+      if (document.querySelector('dialog[open]')) return;
+      const tecla = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && tecla === 'f' && buscadorDeFrase.current) {
+        e.preventDefault();
+        buscadorDeFrase.current.select();
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+
+      const mover = (paso: number) =>
+        setVivo((v) => ({
+          ...v,
+          diapositiva: Math.min(Math.max(v.diapositiva + paso, 0), enVivo.length - 1),
+        }));
+      if (tecla === 'arrowright' || tecla === 'arrowdown') mover(1);
+      else if (tecla === 'arrowleft' || tecla === 'arrowup') mover(-1);
+      else if (tecla === 'n') setNegro(!negro);
+      else if (tecla === 'l') setSinLetra(!sinLetra);
+      else if (tecla === 'g') setLogo(!logo);
+      else if (tecla === 'e') setCorrigiendo(vivo);
+      else if (tecla === 's' && !e.repeat) pasarASiguiente();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', alPulsar);
+    return () => window.removeEventListener('keydown', alPulsar);
+  });
+
+  const encontradas = biblioteca
+    .map((c, indice) => ({ ...c, indice }))
+    .filter((c) =>
+      simplificar(
+        [c.titulo, c.autor, ...c.diapositivas.flatMap((d) => d.lineas)].join(' '),
+      ).includes(simplificar(busqueda)),
+    );
+  const nombreDeLista = fecha === HOY ? 'la lista de hoy' : 'la lista';
+  const enCorreccion =
+    corrigiendo && biblioteca[corrigiendo.cancion]?.diapositivas[corrigiendo.diapositiva];
+
+  return (
+    <div
+      // Un archivo soltado fuera de Fondos haría que el navegador abandone el operador.
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes('Files')) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'none';
+      }}
+      onDrop={(e) => e.preventDefault()}
+      className="cabina grid min-h-dvh grid-cols-[minmax(0,1fr)] gap-px bg-costura lg:h-dvh lg:grid-cols-[17rem_minmax(0,1fr)_21rem] lg:grid-rows-[auto_minmax(0,1fr)]"
+    >
+      <header className="flex flex-wrap items-center gap-x-5 gap-y-2 bg-barra px-4 py-2 lg:col-span-3">
+        <img src="/logo.png" alt="En Bendición, iglesia cristiana" className="ml-3 h-12" />
+        {/* Sin acción todavía: Biblia y configuración se construirán más adelante. */}
+        <button type="button" title="Próximamente" className={botonDeBarra}>
+          <Icono trazo={TRAZOS.biblia} />
+          Ir a la Biblia
+        </button>
+        <div className="ml-auto flex gap-1">
+          <button
+            type="button"
+            aria-pressed={vista === 'fondos'}
+            onClick={() => setVista(vista === 'fondos' ? 'cancion' : 'fondos')}
+            className={botonDeBarra}
+          >
+            <Icono trazo={TRAZOS.fondos} />
+            Fondos
+          </button>
+          <button type="button" title="Próximamente" className={botonDeBarra}>
+            <Icono trazo={TRAZOS.configuracion} />
+            Configuración
+          </button>
+        </div>
+      </header>
+
+      <aside className="flex min-h-0 flex-col bg-panel">
+        <div className="space-y-2 p-3">
+          <button
+            type="button"
+            aria-pressed={vista === 'todas'}
+            onClick={() => {
+              setBusqueda('');
+              setVista('todas');
+            }}
+            className="flex h-9 w-full items-center gap-2.5 rounded-md bg-relieve px-3 text-sm font-semibold shadow-filo transition-colors duration-150 hover:bg-zafiro aria-pressed:bg-zafiro"
+          >
+            <Icono trazo={TRAZOS.canciones} className="size-4" />
+            Todas las canciones
+            <span className="ml-auto font-medium tabular-nums opacity-75">{biblioteca.length}</span>
+          </button>
+          <div className="relative">
+            <Icono
+              trazo={TRAZOS.buscar}
+              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-tenue"
+            />
+            <input
+              type="search"
+              aria-label="Buscar canción"
+              placeholder="Buscar por título o letra"
+              value={busqueda}
+              onChange={(e) => {
+                setBusqueda(e.target.value);
+                setVista('todas');
+              }}
+              className={`${entrada} h-9 w-full pr-2 pl-8 text-sm`}
+            />
+          </div>
+        </div>
+        <ListaDelDia
+          fecha={fecha}
+          alCambiarFecha={setFecha}
+          listas={listas}
+          alCambiarLista={cambiarLista}
+          biblioteca={biblioteca}
+          abierta={vista === 'cancion' ? abierta : null}
+          enVivo={vivo.cancion}
+          alAbrir={abrir}
+        />
+        <Link
+          href="/canciones/nueva"
+          className="flex h-11 shrink-0 items-center gap-2 border-t border-costura px-3 text-sm font-semibold text-tenue transition-colors duration-150 hover:bg-relieve hover:text-tinta"
+        >
+          <Icono trazo={TRAZOS.mas} className="size-4" />
+          Nueva canción
+        </Link>
+      </aside>
+
+      {vista === 'fondos' ? (
+        <VistaFondos
+          fondos={fondos}
+          enPantalla={fondo.id}
+          contarUsos={(id) => biblioteca.filter((c) => c.fondo === id).length}
+          alElegir={setFondo}
+          alAgregar={guardado.agregar}
+          alEliminar={eliminarFondo}
+          sinCargar={guardado.sinCargar}
+          alReintentar={() => void guardado.cargar()}
+        />
+      ) : vista === 'todas' ? (
+        <main className="flex min-h-0 flex-col bg-cabina">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-costura bg-cabecera px-5 py-3">
+            <h2 className="text-xl font-bold">{busqueda ? 'Resultados' : 'Todas las canciones'}</h2>
+            <div className="flex flex-wrap gap-2 text-sm font-semibold">
+              <button
+                type="button"
+                onClick={() => exportar.current?.showModal()}
+                className={`${botonSecundario} flex items-center gap-2`}
+              >
+                <Icono trazo={TRAZOS.exportar} className="size-4" />
+                Exportar canciones
+              </button>
+              <Link
+                href="/canciones/nueva"
+                className={`${botonPrincipal} flex items-center gap-2 hover:bg-zafiro-claro`}
+              >
+                <Icono trazo={TRAZOS.mas} className="size-4" />
+                Nueva canción
+              </Link>
+            </div>
+          </div>
+          <ul className="min-h-0 flex-1 overflow-y-auto">
+            {encontradas.map((c) => (
+              <li
+                key={c.indice}
+                className="flex flex-wrap items-center gap-x-3 border-b border-costura/70 pr-5 hover:bg-panel"
+              >
+                <button
+                  type="button"
+                  onClick={() => abrir(c.indice)}
+                  className="flex min-w-0 flex-1 items-center gap-4 py-2 pl-5 text-left -outline-offset-2"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[0.9375rem] leading-5 font-medium">
+                      {c.titulo}
+                    </span>
+                    <span className="block truncate text-xs text-tenue">{c.autor}</span>
+                  </span>
+                  <span className="w-8 text-sm font-semibold">{c.tono}</span>
+                  <span className="w-10 text-right text-sm text-tenue tabular-nums">{c.tempo}</span>
+                </button>
+                <BotonDeLista
+                  nombre={nombreDeLista}
+                  enLista={lista.includes(c.indice)}
+                  alPulsar={() => alternarEnLista(c.indice)}
+                />
+              </li>
+            ))}
+            {encontradas.length === 0 && (
+              <li className="p-5 text-tenue">Ninguna canción coincide con “{busqueda}”.</li>
+            )}
+          </ul>
+        </main>
+      ) : (
+        <main className="flex min-h-0 flex-col bg-cabina">
+          <div className="border-b border-costura bg-cabecera px-5 pt-3.5 pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+              <div className="min-w-0">
+                <h2 className="truncate text-2xl leading-7 font-bold tracking-tight">
+                  {cancion?.titulo}
+                </h2>
+                <p className="truncate text-sm text-tenue">{cancion?.autor}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                <dl className="mr-1 flex overflow-hidden rounded-md border border-costura bg-barra/60 shadow-hundido">
+                  <Dato nombre="Tono" valor={cancion?.tono} />
+                  <Dato nombre="Tempo" valor={cancion?.tempo} />
+                </dl>
+                <Link
+                  href={`/canciones/editar?cancion=${abierta}`}
+                  className={`${botonSecundario} flex items-center gap-2 hover:bg-relieve`}
+                >
+                  <Icono trazo={TRAZOS.lapiz} className="size-4" />
+                  Editar
+                </Link>
+                <BotonDeLista
+                  nombre={nombreDeLista}
+                  enLista={lista.includes(abierta)}
+                  alPulsar={() => alternarEnLista(abierta)}
+                />
+              </div>
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <nav
+                aria-label="Secciones"
+                className="flex w-fit max-w-full flex-wrap gap-px overflow-hidden rounded-md border border-costura bg-costura"
+              >
+                {secciones.map((s, n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    aria-current={abiertaEnVivo && s.indices.includes(vivo.diapositiva)}
+                    onClick={() => proyectar({ cancion: abierta, diapositiva: s.indices[0] ?? 0 })}
+                    className="h-[2.125rem] bg-panel px-3.5 text-[0.8125rem] font-semibold text-tenue -outline-offset-2 transition-colors duration-150 hover:bg-relieve hover:text-tinta aria-[current=true]:bg-zafiro aria-[current=true]:text-white"
+                  >
+                    {s.nombre}
+                  </button>
+                ))}
+              </nav>
+              <BuscadorDeFrase
+                ref={buscadorDeFrase}
+                frase={frase}
+                alCambiar={(f) => {
+                  setFrase(f);
+                  setCandidata(0);
+                }}
+                candidata={candidata}
+                alElegir={setCandidata}
+                total={coincidencias.length}
+                alProyectar={() => {
+                  proyectar({ cancion: abierta, diapositiva: coincidencias[candidata] ?? 0 });
+                  setFrase('');
+                  setCandidata(0);
+                }}
+              />
+            </div>
+          </div>
+
+          <div
+            className="grid min-h-0 flex-1 content-start gap-3 overflow-y-auto p-5"
+            style={{
+              gridTemplateColumns: `repeat(auto-fill, minmax(min(${tamano}px, 100%), 1fr))`,
+            }}
+          >
+            {cancion?.diapositivas.map((d, i) => {
+              const alAire = abiertaEnVivo && i === vivo.diapositiva;
+              const esCandidata = coincidencias[candidata] === i;
+              const descartada = buscado !== '' && !coincidencias.includes(i);
+              const abreSeccion = cancion.diapositivas[i - 1]?.seccion !== d.seccion;
+              return (
+                <div key={i} className={`group relative ${descartada ? 'opacity-30' : ''}`}>
+                  <button
+                    type="button"
+                    aria-pressed={alAire}
+                    onClick={() => proyectar({ cancion: abierta, diapositiva: i })}
+                    className={`block w-full overflow-hidden rounded-sm text-left shadow-md shadow-black/40 ring-costura ${
+                      esCandidata
+                        ? 'ring-3 ring-white'
+                        : alAire
+                          ? 'ring-3 ring-vivo'
+                          : 'ring-1 hover:ring-2 hover:ring-tenue'
+                    }`}
+                  >
+                    <Escena
+                      lineas={d.lineas}
+                      fondo={fondoDeAbierta}
+                      miniatura
+                      className="aspect-video"
+                    />
+                    <span
+                      className={`flex h-6 items-center gap-2 px-2 text-xs font-bold ${
+                        alAire ? 'bg-vivo text-barra' : abreSeccion ? 'bg-relieve' : 'bg-panel'
+                      }`}
+                    >
+                      <span className={`tabular-nums ${alAire ? '' : 'text-tenue'}`}>{i + 1}</span>
+                      {abreSeccion ? (
+                        <span className="truncate">{d.seccion}</span>
+                      ) : (
+                        <span className="sr-only">{d.seccion}</span>
+                      )}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Corregir ${d.seccion}, diapositiva ${i + 1}`}
+                    title="Corregir"
+                    onClick={() => setCorrigiendo({ cancion: abierta, diapositiva: i })}
+                    className="absolute top-1.5 right-1.5 rounded-sm bg-barra/85 p-1.5 opacity-0 group-hover:opacity-100 hover:bg-zafiro focus-visible:opacity-100 pointer-coarse:opacity-100"
+                  >
+                    <Icono trazo={TRAZOS.lapiz} className="size-3.5" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-costura bg-panel px-5 py-1.5 text-[0.8125rem] font-medium text-tenue">
+            <label className="flex items-center gap-2.5">
+              Fondo de esta canción
+              <select
+                value={cancion?.fondo ?? ''}
+                onChange={(e) => {
+                  cambiarFondoDeCancion(e.target.value || undefined);
+                  // Al soltarlo, las flechas vuelven a mover las diapositivas.
+                  e.currentTarget.blur();
+                }}
+                className={`${entrada} h-8 px-2`}
+              >
+                <option value="">El que esté en pantalla</option>
+                {fondos.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.nombre}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-2.5">
+              Tamaño
+              <input
+                type="range"
+                min={130}
+                max={360}
+                value={tamano}
+                onChange={(e) => setTamano(Number(e.target.value))}
+                onPointerUp={(e) => e.currentTarget.blur()}
+                className="w-28 accent-zafiro"
+              />
+            </label>
+          </div>
+        </main>
+      )}
+
+      <aside className="flex min-h-0 flex-col bg-lateral lg:overflow-y-auto">
+        <div className={`${franja} border-t-0`}>
+          <h2 className="text-tinta">En pantalla</h2>
+          <p
+            role="status"
+            className={`ml-auto flex items-center gap-1.5 text-xs font-semibold ${
+              conectado ? '' : 'rounded-sm bg-vivo px-2 py-0.5 text-barra'
+            }`}
+          >
+            {conectado && <span className="size-2 rounded-full bg-emerald-400" />}
+            {conectado ? 'Proyector conectado' : 'Sin proyector'}
+          </p>
+        </div>
+        <Escena
+          lineas={lineas}
+          fondo={fondo}
+          negro={negro}
+          logo={logo}
+          animado
+          className="aspect-video shrink-0"
+        />
+        <div className="grid shrink-0 grid-cols-4 gap-px border-y border-costura bg-costura">
+          <Control
+            icono={TRAZOS.negro}
+            nombre="Negro"
+            tecla="N"
+            activo={negro}
+            alPulsar={() => setNegro(!negro)}
+          />
+          <Control
+            icono={TRAZOS.sinLetra}
+            nombre="Sin letra"
+            tecla="L"
+            activo={sinLetra}
+            alPulsar={() => setSinLetra(!sinLetra)}
+          />
+          <Control
+            icono={TRAZOS.logo}
+            nombre="Logo"
+            tecla="G"
+            activo={logo}
+            alPulsar={() => setLogo(!logo)}
+          />
+          <Control
+            icono={TRAZOS.lapiz}
+            nombre="Corregir"
+            tecla="E"
+            alPulsar={() => setCorrigiendo(vivo)}
+          />
+        </div>
+
+        <section className="px-4 py-3">
+          <h2 className="mb-1 text-xs font-semibold text-tenue">
+            {siguiente ? `Sigue ${siguiente.seccion}` : 'Fin de la canción'}
+          </h2>
+          <p className="min-h-11 leading-snug font-medium">
+            {siguiente?.lineas.map((l, i) => (
+              <span key={i} className="block">
+                {l}
+              </span>
+            ))}
+          </p>
+        </section>
+
+        <section>
+          <h2 className={`${franja} text-tinta`}>Fondo</h2>
+          <div className="grid max-h-52 grid-cols-4 gap-2 overflow-y-auto p-3">
+            {fondos.map((f) => (
+              <button
+                key={f.id}
+                title={f.nombre}
+                type="button"
+                aria-pressed={f === fondo}
+                onClick={() => setFondo(f.id)}
+                className={`min-w-0 overflow-hidden rounded-sm text-left text-[0.6875rem] font-semibold text-tenue aria-pressed:text-tinta ${
+                  f === fondo ? 'ring-2 ring-tinta' : 'ring-1 ring-costura hover:ring-tenue'
+                }`}
+              >
+                <Escena lineas={[]} fondo={f} className="aspect-video" />
+                <span className="block truncate bg-panel px-1.5 py-0.5">{f.nombre}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <div className="mt-auto space-y-2 border-t border-costura bg-barra/30 p-3">
+          {cancionSiguiente === undefined ? (
+            <p className="py-1 text-center text-sm text-tenue">No hay más canciones en la lista.</p>
+          ) : (
+            <button
+              type="button"
+              onClick={pasarASiguiente}
+              className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left shadow-filo transition-colors duration-150 hover:bg-zafiro-claro ${
+                siguiente ? 'bg-relieve' : 'bg-zafiro'
+              }`}
+            >
+              <Icono trazo={TRAZOS.siguiente} className="size-4" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs opacity-80">
+                  {siguienteAbierta ? 'Proyectar canción' : 'Siguiente canción'}
+                </span>
+                <span className="block truncate text-[0.9375rem] leading-5 font-semibold">
+                  {biblioteca[cancionSiguiente]?.titulo}
+                </span>
+              </span>
+              <kbd>S</kbd>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => window.open('/proyector', 'proyector', 'popup,width=1280,height=720')}
+            className={`${botonPrincipal} flex h-11 w-full items-center justify-center gap-2.5 font-bold`}
+          >
+            <Icono trazo={TRAZOS.proyectar} />
+            Proyectar
+          </button>
+        </div>
+      </aside>
+
+      <DialogoExportar ref={exportar} />
+      {corrigiendo && enCorreccion && (
+        <DialogoCorregir
+          seccion={enCorreccion.seccion}
+          lineas={enCorreccion.lineas}
+          fondo={corrigiendo.cancion === abierta ? fondoDeAbierta : fondo}
+          enVivo={
+            corrigiendo.cancion === vivo.cancion && corrigiendo.diapositiva === vivo.diapositiva
+          }
+          alGuardar={(nuevas) => corregir(corrigiendo, nuevas)}
+          alCerrar={() => setCorrigiendo(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function Dato({ nombre, valor }: { nombre: string; valor: string | number | undefined }) {
+  return (
+    <div className="flex items-baseline gap-1.5 border-costura px-3 py-1.5 not-first:border-l">
+      <dt className="text-xs font-medium text-tenue">{nombre}</dt>
+      <dd className="font-bold tabular-nums">{valor}</dd>
+    </div>
+  );
+}
+
+function BotonDeLista(props: { nombre: string; enLista: boolean; alPulsar: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={props.alPulsar}
+      className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-[0.8125rem] font-semibold transition-colors duration-150 ${
+        props.enLista
+          ? 'text-tenue hover:bg-relieve hover:text-tinta'
+          : 'bg-relieve shadow-filo hover:bg-zafiro'
+      }`}
+    >
+      <Icono trazo={props.enLista ? TRAZOS.quitar : TRAZOS.mas} className="size-3.5" />
+      {props.enLista ? `Quitar de ${props.nombre}` : `Agregar a ${props.nombre}`}
+    </button>
+  );
+}
+
+function Control(props: {
+  icono: string;
+  nombre: string;
+  tecla: string;
+  activo?: boolean;
+  alPulsar: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={props.activo}
+      onClick={props.alPulsar}
+      className="flex flex-col items-center gap-1 bg-lateral py-2 text-xs font-semibold -outline-offset-2 transition-colors duration-150 hover:bg-relieve aria-pressed:bg-vivo aria-pressed:text-barra"
+    >
+      <Icono trazo={props.icono} />
+      <span className="flex items-center gap-1">
+        {props.nombre} <kbd>{props.tecla}</kbd>
+      </span>
+    </button>
+  );
+}

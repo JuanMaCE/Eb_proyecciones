@@ -1,0 +1,382 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: var(--font-urbanist), sans-serif;
+  /* Una familia de azul zafiro; cada zona del operador tiene su propio tono. */
+  --color-barra: #040b1a;
+  --color-cabina: #081630;
+  --color-panel: #0d2047;
+  --color-lateral: #122a5a;
+  --color-cabecera: #0e2250;
+  --color-relieve: #1f3f7d;
+  --color-zafiro: #2f63e0;
+  --color-zafiro-claro: #3b6ee8;
+  --color-celeste: #b9d0ff;
+  --color-aviso: #ffa198;
+  --ease-suave: cubic-bezier(0.23, 1, 0.32, 1);
+  --color-tinta: #f5f7fc;
+  --color-tenue: #afc3e8;
+  --color-vivo: #ff6257;
+  /* Línea casi negra que separa los paneles. */
+  --color-costura: #020713;
+  --shadow-filo: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-hundido: inset 0 1px 3px rgb(0 0 0 / 0.55);
+}
+
+html {
+  color-scheme: dark;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-relieve) transparent;
+}
+
+body {
+  background: var(--color-cabina);
+  color: var(--color-tinta);
+}
+
+/* Tecla de un atajo. */
+kbd {
+  display: inline-grid;
+  min-width: 1.125rem;
+  place-items: center;
+  border-radius: 3px;
+  background: rgb(4 11 26 / 0.45);
+  padding: 0 0.25rem;
+  font-family: inherit;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+/* En la capa base, para que una clase pueda mover el contorno a otro elemento. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-tinta);
+    outline-offset: 2px;
+  }
+}
+
+/* La escena mide su texto según su propio ancho: la miniatura es idéntica al proyector. */
+.escena {
+  container-type: inline-size;
+  position: relative;
+  overflow: hidden;
+  background: #000;
+}
+
+.letra {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: 5cqw;
+  text-align: center;
+  white-space: nowrap;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #fff;
+  text-shadow: 0 0.2cqw 1.6cqw rgb(0 0 0 / 0.65);
+}
+
+.logo-en-escena {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 46cqw;
+}
+
+/* En la cuadrícula importa leer rápido: letra más grande, aunque la línea se parta. */
+.letra-miniatura {
+  padding: 4cqw;
+  white-space: normal;
+  text-wrap: balance;
+  font-size: 7.6cqw;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.letra-entra {
+  animation: aparecer 350ms ease-out;
+}
+
+.fondo {
+  position: absolute;
+  inset: 0;
+  background: var(--base);
+}
+
+.fondo-de-archivo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/*
+ * Cada fondo incluido tiene su propio movimiento. Son tres capas que solo se
+ * trasladan o cambian de opacidad, para que una tarjeta gráfica modesta no sufra.
+ * Las texturas se repiten cada --paso, así el ciclo no tiene corte.
+ */
+.fondo {
+  overflow: hidden;
+}
+
+.fondo i {
+  position: absolute;
+  inset: -40%;
+}
+
+.fondo i:nth-child(1) {
+  background:
+    radial-gradient(closest-side, var(--luz-1), transparent) 20% 30% / 60% 60% no-repeat,
+    radial-gradient(closest-side, var(--luz-2), transparent) 80% 70% / 65% 65% no-repeat,
+    radial-gradient(closest-side, var(--luz-3), transparent) 70% 15% / 45% 50% no-repeat;
+  animation: deriva 18s ease-in-out infinite alternate;
+}
+
+.fondo i:nth-child(n + 2) {
+  background-size: var(--paso) var(--paso);
+}
+
+/* Cascada: hilos de luz que caen a dos velocidades. */
+.fondo-cascada i:nth-child(n + 2) {
+  inset: calc(-1 * var(--paso)) 0 0;
+  animation: caer 16s linear infinite;
+}
+
+.fondo-cascada i:nth-child(2) {
+  --paso: 60cqw;
+  background-image:
+    radial-gradient(1.6cqw 17cqw at 14% 40%, rgb(96 150 255 / 0.4), transparent),
+    radial-gradient(2.2cqw 15cqw at 47% 68%, rgb(70 125 240 / 0.38), transparent),
+    radial-gradient(1.8cqw 18cqw at 81% 35%, rgb(96 150 255 / 0.36), transparent);
+}
+
+.fondo-cascada i:nth-child(3) {
+  --paso: 50cqw;
+  background-image:
+    radial-gradient(0.22cqw 8cqw at 8% 30%, rgb(190 214 255 / 0.75), transparent),
+    radial-gradient(0.18cqw 6cqw at 29% 75%, rgb(190 214 255 / 0.6), transparent),
+    radial-gradient(0.24cqw 9cqw at 58% 25%, rgb(190 214 255 / 0.65), transparent),
+    radial-gradient(0.18cqw 7cqw at 72% 70%, rgb(190 214 255 / 0.6), transparent),
+    radial-gradient(0.22cqw 8cqw at 92% 45%, rgb(190 214 255 / 0.7), transparent);
+  animation-duration: 8s;
+}
+
+/* Aurora: dos cortinas inclinadas que se cruzan. */
+.fondo-aurora i:nth-child(n + 2) {
+  inset: -10% calc(-1 * var(--paso) - 20cqw);
+  background-size: var(--paso) 100%;
+  mask-image: linear-gradient(transparent 5%, #000 40%, transparent 92%);
+  animation: ondear 17s linear infinite;
+}
+
+.fondo-aurora i:nth-child(2) {
+  --paso: 70cqw;
+  --inclinacion: -16deg;
+  background-image: linear-gradient(
+    90deg,
+    transparent,
+    rgb(40 214 160 / 0.5) 16%,
+    transparent 34%,
+    rgb(70 110 230 / 0.45) 62%,
+    transparent 86%
+  );
+}
+
+.fondo-aurora i:nth-child(3) {
+  --paso: 48cqw;
+  --inclinacion: 12deg;
+  background-image: linear-gradient(
+    90deg,
+    transparent 8%,
+    rgb(120 240 200 / 0.28) 24%,
+    transparent 38%,
+    rgb(130 100 240 / 0.3) 70%,
+    transparent 90%
+  );
+  animation-duration: 23s;
+  animation-direction: reverse;
+}
+
+/* Brasas: chispas que suben sobre un fuego que late. */
+.fondo-brasas i:nth-child(1) {
+  background:
+    radial-gradient(closest-side, var(--luz-3), transparent) 50% 92% / 85% 55% no-repeat,
+    radial-gradient(closest-side, var(--luz-1), transparent) 25% 75% / 65% 65% no-repeat,
+    radial-gradient(closest-side, var(--luz-2), transparent) 80% 35% / 60% 60% no-repeat;
+  animation: latir 5s ease-in-out infinite alternate;
+}
+
+.fondo-brasas i:nth-child(n + 2) {
+  inset: 0 0 calc(-1 * var(--paso));
+  animation: subir 15s linear infinite;
+}
+
+.fondo-brasas i:nth-child(2) {
+  --paso: 52cqw;
+  background-image:
+    radial-gradient(0.9cqw 0.9cqw at 12% 22%, rgb(255 150 60 / 0.6), transparent),
+    radial-gradient(0.7cqw 0.7cqw at 38% 64%, rgb(255 120 50 / 0.6), transparent),
+    radial-gradient(1.1cqw 1.1cqw at 63% 35%, rgb(255 140 60 / 0.5), transparent),
+    radial-gradient(0.8cqw 0.8cqw at 87% 80%, rgb(255 160 80 / 0.6), transparent);
+}
+
+.fondo-brasas i:nth-child(3) {
+  --paso: 40cqw;
+  background-image:
+    radial-gradient(0.35cqw 0.45cqw at 9% 70%, rgb(255 214 140 / 0.95), transparent),
+    radial-gradient(0.3cqw 0.4cqw at 27% 18%, rgb(255 196 110 / 0.9), transparent),
+    radial-gradient(0.4cqw 0.5cqw at 49% 82%, rgb(255 214 140 / 0.9), transparent),
+    radial-gradient(0.3cqw 0.4cqw at 71% 12%, rgb(255 196 110 / 0.95), transparent),
+    radial-gradient(0.35cqw 0.45cqw at 83% 52%, rgb(255 214 140 / 0.85), transparent);
+  animation-duration: 8s;
+}
+
+/* Atardecer: un sol que respira detrás de nubes que cruzan. */
+.fondo-atardecer i:nth-child(1) {
+  background:
+    radial-gradient(closest-side, rgb(255 160 110 / 0.75), transparent) 50% 68% / 34% 45% no-repeat,
+    radial-gradient(closest-side, var(--luz-3), transparent) 50% 72% / 75% 60% no-repeat,
+    radial-gradient(closest-side, var(--luz-1), transparent) 20% 40% / 70% 65% no-repeat,
+    radial-gradient(closest-side, var(--luz-2), transparent) 85% 30% / 70% 65% no-repeat;
+  animation: latir 9s ease-in-out infinite alternate;
+}
+
+.fondo-atardecer i:nth-child(n + 2) {
+  inset: 0 calc(-1 * var(--paso)) 0 0;
+  background-size: var(--paso) 100%;
+  animation: cruzar 38s linear infinite;
+}
+
+.fondo-atardecer i:nth-child(2) {
+  --paso: 110cqw;
+  background-image:
+    radial-gradient(26cqw 3.4cqw at 30% 62%, rgb(70 26 96 / 0.75), transparent),
+    radial-gradient(22cqw 2.6cqw at 74% 78%, rgb(60 22 90 / 0.8), transparent);
+}
+
+.fondo-atardecer i:nth-child(3) {
+  --paso: 130cqw;
+  background-image:
+    radial-gradient(30cqw 1.8cqw at 35% 30%, rgb(255 170 150 / 0.35), transparent),
+    radial-gradient(24cqw 1.4cqw at 72% 48%, rgb(255 150 170 / 0.32), transparent);
+  animation-duration: 24s;
+}
+
+/* Las miniaturas muestran el mismo dibujo, pero quieto. */
+.fondo:not(.fondo-animado) i {
+  animation-play-state: paused;
+}
+
+@keyframes deriva {
+  from {
+    transform: translate(-9%, -6%) rotate(-14deg);
+  }
+  to {
+    transform: translate(10%, 8%) rotate(20deg) scale(1.2);
+  }
+}
+
+@keyframes caer {
+  to {
+    transform: translateY(var(--paso));
+  }
+}
+
+@keyframes subir {
+  to {
+    transform: translateY(calc(-1 * var(--paso)));
+  }
+}
+
+@keyframes cruzar {
+  to {
+    transform: translateX(calc(-1 * var(--paso)));
+  }
+}
+
+@keyframes ondear {
+  from {
+    transform: skewX(var(--inclinacion));
+  }
+  to {
+    transform: translateX(var(--paso)) skewX(var(--inclinacion));
+  }
+}
+
+@keyframes latir {
+  from {
+    opacity: 0.7;
+    transform: scale(0.94);
+  }
+  to {
+    transform: scale(1.1);
+  }
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Entra en 220 ms y sale en 150: la salida nunca debe hacer esperar. */
+.ventana-animada,
+.ventana-animada::backdrop {
+  opacity: 0;
+  transition-property: opacity, scale, display, overlay;
+  transition-duration: 150ms;
+  transition-timing-function: var(--ease-suave);
+  transition-behavior: allow-discrete;
+}
+
+.ventana-animada {
+  scale: 0.97;
+}
+
+.ventana-animada:not([open]) {
+  pointer-events: none;
+}
+
+.ventana-animada[open],
+.ventana-animada[open]::backdrop {
+  opacity: 1;
+  transition-duration: 220ms;
+}
+
+.ventana-animada[open] {
+  scale: 1;
+}
+
+@starting-style {
+  .ventana-animada[open],
+  .ventana-animada[open]::backdrop {
+    opacity: 0;
+  }
+
+  .ventana-animada[open] {
+    scale: 0.97;
+  }
+}
+
+/* Con movimiento reducido queda solo el fundido. */
+@media (prefers-reduced-motion: reduce) {
+  .ventana-animada {
+    transition-property: opacity, display, overlay;
+  }
+}
+
+/* En el proyector el movimiento es el contenido; en la cabina se respeta la preferencia. */
+@media (prefers-reduced-motion: reduce) {
+  .cabina *,
+  .cabina *::before,
+  .cabina *::after {
+    animation: none !important;
+  }
+}

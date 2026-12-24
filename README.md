@@ -97,3 +97,8 @@ Reglas:
    Única excepción: un `*.esquema.ts` puede importar la tabla de otro para declarar una llave foránea.
 4. Hay un repositorio por agregado, no por tabla.
 5. Las tablas se definen en `infraestructura/persistencia/*.esquema.ts` de cada contexto. Tras cambiarlas: `pnpm db:generate` y `pnpm db:migrate`.
+
+## Licencia
+
+Gratis para cualquier iglesia, que puede adaptarlo y compartirlo si conserva el logo de En Bendición y los créditos.
+Venderlo o darle otro uso requiere permiso. Las condiciones completas están en [LICENSE.md](LICENSE.md).

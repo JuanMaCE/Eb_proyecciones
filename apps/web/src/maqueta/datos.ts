@@ -11,7 +11,8 @@ export interface CancionGuardada {
   titulo: string;
   autor: string;
   coautores: string[];
-  tono: string | null;
+  /** Hasta tres, en el orden en que suenan. */
+  tonos: string[];
   tempo: number | null;
   youtube: string | null;
   fondo: string | null;
@@ -24,7 +25,8 @@ export interface Cancion {
   id: string;
   titulo: string;
   autor: string;
-  tono: string | null;
+  /** Hasta tres, en el orden en que suenan. */
+  tonos: string[];
   tempo: number | null;
   /** Id del fondo que se pone solo al proyectar la canción. */
   fondo: string | null;
@@ -35,7 +37,7 @@ export const aCancion = (c: CancionGuardada): Cancion => ({
   id: c.id,
   titulo: c.titulo,
   autor: [c.autor, ...c.coautores].join(' con '),
-  tono: c.tono,
+  tonos: c.tonos,
   tempo: c.tempo,
   fondo: c.fondo,
   diapositivas: c.letra.orden.flatMap((seccion) =>
@@ -44,6 +46,8 @@ export const aCancion = (c: CancionGuardada): Cancion => ({
     ),
   ),
 });
+
+export const textoDeTonos = (tonos: string[]): string => tonos.join(' / ');
 
 /** Fecha de esta computadora, como 2026-12-24. */
 export function fechaDeHoy(): string {

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Creditos } from '@/maqueta/creditos';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,6 +41,7 @@ export default async function Inicio() {
           No hay conexión con el servidor. Revisa que los contenedores estén encendidos.
         </p>
       )}
+      <Creditos />
     </main>
   );
 }

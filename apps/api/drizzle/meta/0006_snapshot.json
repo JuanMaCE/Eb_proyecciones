@@ -1,0 +1,453 @@
+{
+  "id": "bc4d8909-f707-4c58-aff1-bd5acc94450d",
+  "prevId": "b222d0ff-1709-4437-b212-b9aeba7833bf",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.autores": {
+      "name": "autores",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "autores_nombre_unico": {
+          "name": "autores_nombre_unico",
+          "columns": [
+            {
+              "expression": "normalizar(\"nombre\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "autores_nombre_no_vacio": {
+          "name": "autores_nombre_no_vacio",
+          "value": "btrim(\"autores\".\"nombre\") <> ''"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.cancion_autores": {
+      "name": "cancion_autores",
+      "schema": "",
+      "columns": {
+        "cancion_id": {
+          "name": "cancion_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "autor_id": {
+          "name": "autor_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rol": {
+          "name": "rol",
+          "type": "rol_de_autor",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "cancion_autores_autor": {
+          "name": "cancion_autores_autor",
+          "columns": [
+            {
+              "expression": "autor_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "cancion_autores_un_principal": {
+          "name": "cancion_autores_un_principal",
+          "columns": [
+            {
+              "expression": "cancion_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"cancion_autores\".\"rol\" = 'principal'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "cancion_autores_cancion_id_canciones_id_fk": {
+          "name": "cancion_autores_cancion_id_canciones_id_fk",
+          "tableFrom": "cancion_autores",
+          "tableTo": "canciones",
+          "columnsFrom": [
+            "cancion_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "cancion_autores_autor_id_autores_id_fk": {
+          "name": "cancion_autores_autor_id_autores_id_fk",
+          "tableFrom": "cancion_autores",
+          "tableTo": "autores",
+          "columnsFrom": [
+            "autor_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "cancion_autores_cancion_id_autor_id_pk": {
+          "name": "cancion_autores_cancion_id_autor_id_pk",
+          "columns": [
+            "cancion_id",
+            "autor_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.canciones": {
+      "name": "canciones",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "titulo": {
+          "name": "titulo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "letra": {
+          "name": "letra",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tono": {
+          "name": "tono",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tempo": {
+          "name": "tempo",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "youtube_url": {
+          "name": "youtube_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fondo_id": {
+          "name": "fondo_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "creada_en": {
+          "name": "creada_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "actualizada_en": {
+          "name": "actualizada_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "canciones_titulo_no_vacio": {
+          "name": "canciones_titulo_no_vacio",
+          "value": "btrim(\"canciones\".\"titulo\") <> ''"
+        },
+        "canciones_letra_valida": {
+          "name": "canciones_letra_valida",
+          "value": "(jsonb_typeof(\"canciones\".\"letra\" -> 'secciones') = 'array' and jsonb_typeof(\"canciones\".\"letra\" -> 'orden') = 'array') is true"
+        },
+        "canciones_tono_valido": {
+          "name": "canciones_tono_valido",
+          "value": "\"canciones\".\"tono\" ~ '^[A-G][#b]?m?$'"
+        },
+        "canciones_tempo_valido": {
+          "name": "canciones_tempo_valido",
+          "value": "\"canciones\".\"tempo\" between 20 and 300"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.lista_elementos": {
+      "name": "lista_elementos",
+      "schema": "",
+      "columns": {
+        "lista_id": {
+          "name": "lista_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "posicion": {
+          "name": "posicion",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cancion_id": {
+          "name": "cancion_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "lista_elementos_cancion": {
+          "name": "lista_elementos_cancion",
+          "columns": [
+            {
+              "expression": "cancion_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "lista_elementos_lista_id_listas_id_fk": {
+          "name": "lista_elementos_lista_id_listas_id_fk",
+          "tableFrom": "lista_elementos",
+          "tableTo": "listas",
+          "columnsFrom": [
+            "lista_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "lista_elementos_cancion_id_canciones_id_fk": {
+          "name": "lista_elementos_cancion_id_canciones_id_fk",
+          "tableFrom": "lista_elementos",
+          "tableTo": "canciones",
+          "columnsFrom": [
+            "cancion_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "lista_elementos_lista_id_posicion_pk": {
+          "name": "lista_elementos_lista_id_posicion_pk",
+          "columns": [
+            "lista_id",
+            "posicion"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "lista_elementos_cancion_unica": {
+          "name": "lista_elementos_cancion_unica",
+          "nullsNotDistinct": false,
+          "columns": [
+            "lista_id",
+            "cancion_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.listas": {
+      "name": "listas",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "fecha": {
+          "name": "fecha",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "listas_fecha_unica": {
+          "name": "listas_fecha_unica",
+          "nullsNotDistinct": false,
+          "columns": [
+            "fecha"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.fondos": {
+      "name": "fondos",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "nombre": {
+          "name": "nombre",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "tipo_de_fondo",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ubicacion": {
+          "name": "ubicacion",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "fondos_ubicacion_unica": {
+          "name": "fondos_ubicacion_unica",
+          "nullsNotDistinct": false,
+          "columns": [
+            "ubicacion"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "fondos_nombre_no_vacio": {
+          "name": "fondos_nombre_no_vacio",
+          "value": "btrim(\"fondos\".\"nombre\") <> ''"
+        },
+        "fondos_ubicacion_valida": {
+          "name": "fondos_ubicacion_valida",
+          "value": "\"fondos\".\"ubicacion\" ~ '^(videos|imagenes)/[a-z0-9.-]+$'"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {
+    "public.rol_de_autor": {
+      "name": "rol_de_autor",
+      "schema": "public",
+      "values": [
+        "principal",
+        "coautor"
+      ]
+    },
+    "public.tipo_de_fondo": {
+      "name": "tipo_de_fondo",
+      "schema": "public",
+      "values": [
+        "video",
+        "imagen"
+      ]
+    }
+  },
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

@@ -4,7 +4,7 @@ import type { DatosDeCancion } from '../dominio/modelo/cancion';
 import { EnlaceYoutube } from '../dominio/modelo/enlace-youtube';
 import { Letra } from '../dominio/modelo/letra';
 import { Tempo } from '../dominio/modelo/tempo';
-import { Tono } from '../dominio/modelo/tono';
+import { Tonalidades } from '../dominio/modelo/tonalidades';
 import type { RepositorioDeAutores } from '../dominio/puertos/repositorio-de-autores';
 
 /** Lo que se escribe en el formulario, igual al crear que al editar. */
@@ -14,7 +14,8 @@ export interface DatosEscritos {
   coautores?: string[];
   /** Texto con marcas. */
   letra: string;
-  tono?: string;
+  /** En el orden en que suenan. */
+  tonos?: string[];
   tempo?: number;
   youtube?: string;
   fondo?: string;
@@ -46,14 +47,14 @@ export async function prepararDatos(
   const coautores: Autor[] = [];
   for (const nombre of escritos.coautores ?? []) coautores.push(await resolver(nombre));
 
-  const { titulo, letra, tono, tempo, youtube, fondo } = escritos;
+  const { titulo, letra, tonos, tempo, youtube, fondo } = escritos;
   return {
     datos: {
       titulo,
       autorPrincipalId: principal.id,
       coautorIds: coautores.map((c) => c.id),
       letra: Letra.desdeTexto(letra),
-      tono: tono === undefined ? undefined : Tono.crear(tono),
+      tonos: Tonalidades.crear(tonos ?? []),
       tempo: tempo === undefined ? undefined : Tempo.crear(tempo),
       youtube: youtube === undefined ? undefined : EnlaceYoutube.crear(youtube),
       fondoId: fondo,

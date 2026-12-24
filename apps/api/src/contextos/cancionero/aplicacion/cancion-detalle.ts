@@ -7,7 +7,7 @@ export interface CancionDetalle {
   titulo: string;
   autor: string;
   coautores: string[];
-  tono: string | null;
+  tonos: string[];
   tempo: number | null;
   youtube: string | null;
   fondo: string | null;
@@ -22,7 +22,7 @@ export const autoresDe = ({ datos }: Cancion): string[] => [
 ];
 
 export function aDetalle(cancion: Cancion, autores: Autor[]): CancionDetalle {
-  const { titulo, autorPrincipalId, coautorIds, letra, tono, tempo, youtube, fondoId } =
+  const { titulo, autorPrincipalId, coautorIds, letra, tonos, tempo, youtube, fondoId } =
     cancion.datos;
   const nombreDe = (id: string) => autores.find((a) => a.id === id)?.nombre ?? '';
 
@@ -31,7 +31,7 @@ export function aDetalle(cancion: Cancion, autores: Autor[]): CancionDetalle {
     titulo,
     autor: nombreDe(autorPrincipalId),
     coautores: coautorIds.map(nombreDe),
-    tono: tono?.valor ?? null,
+    tonos: tonos.valores,
     tempo: tempo?.bpm ?? null,
     youtube: youtube?.url ?? null,
     fondo: fondoId ?? null,

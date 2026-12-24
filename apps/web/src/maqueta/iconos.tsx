@@ -21,6 +21,7 @@ export const TRAZOS = {
   configuracion:
     'M3 7h9M18 7h3M3 17h3M12 17h9M18 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM12 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
   fondos: 'M4 5h16v14H4zM4 16l4.5-4.5 4 4 2.5-2.5 5 5M15.5 9h.01',
+  importar: 'M12 4v11M7.5 10.5 12 15l4.5-4.5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4',
   exportar: 'M12 15V4M7.5 8.5 12 4l4.5 4.5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4',
   buscar: 'M17 11a6 6 0 1 1-12 0 6 6 0 0 1 12 0ZM15.5 15.5 20 20',
   negro: 'M4 5h16v11H4zM9 20h6M4 16 20 5',
@@ -28,6 +29,7 @@ export const TRAZOS = {
   logo: 'M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8L7 19l1.1-5.5L4 9.7 9.6 9 12 4Z',
   proyectar: 'M4 5h16v11H4zM9 20h6M10.5 8v5l4-2.5-4-2.5Z',
   siguiente: 'M6 5l9 7-9 7V5ZM18 5v14',
+  cerrar: 'M6 6l12 12M18 6 6 18',
   quitar: 'M5 12h14',
   eliminar: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
   mas: 'M12 5v14M5 12h14',

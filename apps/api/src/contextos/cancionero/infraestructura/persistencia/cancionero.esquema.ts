@@ -42,8 +42,8 @@ export const canciones = pgTable(
     id: uuid('id').primaryKey(),
     titulo: text('titulo').notNull(),
     letra: jsonb('letra').$type<LetraJson>().notNull(),
-    /** Cifrado americano: F, Bb, C#m. */
-    tono: text('tono'),
+    /** Cifrado americano, en el orden en que suenan: {F,G}, {C#m}. */
+    tonos: text('tonos').array().notNull().default(sql`'{}'`),
     /** Pulsos por minuto. */
     tempo: integer('tempo'),
     youtubeUrl: text('youtube_url'),
@@ -62,7 +62,10 @@ export const canciones = pgTable(
       'canciones_letra_valida',
       sql`(jsonb_typeof(${t.letra} -> 'secciones') = 'array' and jsonb_typeof(${t.letra} -> 'orden') = 'array') is true`,
     ),
-    check('canciones_tono_valido', sql`${t.tono} ~ '^[A-G][#b]?m?$'`),
+    check(
+      'canciones_tonos_validos',
+      sql`array_to_string(${t.tonos}, ',', '?') ~ '^([A-G][#b]?m?(,[A-G][#b]?m?){0,2})?$'`,
+    ),
     check('canciones_tempo_valido', sql`${t.tempo} between 20 and 300`),
   ],
 );

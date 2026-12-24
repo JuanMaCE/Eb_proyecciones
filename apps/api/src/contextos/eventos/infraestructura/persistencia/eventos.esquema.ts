@@ -14,11 +14,11 @@ export const listaElementos = pgTable(
     listaId: uuid('lista_id')
       .notNull()
       .references(() => listas.id, { onDelete: 'cascade' }),
-    /** Desde 0, en el orden en que se proyecta. */
+    /** Orden en que se proyecta. Puede tener saltos si se eliminó una canción. */
     posicion: integer('posicion').notNull(),
     cancionId: uuid('cancion_id')
       .notNull()
-      .references(() => canciones.id, { onDelete: 'restrict' }),
+      .references(() => canciones.id, { onDelete: 'cascade' }),
   },
   (t) => [
     primaryKey({ columns: [t.listaId, t.posicion] }),

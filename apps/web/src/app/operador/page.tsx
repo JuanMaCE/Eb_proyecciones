@@ -4,12 +4,15 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { BuscadorDeFrase } from '@/maqueta/buscador-de-frase';
 import { DialogoCorregir } from '@/maqueta/corregir';
-import { type Cancion, type Diapositiva, fechaDeHoy } from '@/maqueta/datos';
+import type { Contenido } from '@/maqueta/canal';
+import { Creditos } from '@/maqueta/creditos';
+import { type Cancion, type Diapositiva, fechaDeHoy, textoDeTonos } from '@/maqueta/datos';
 import { botonDeBarra, botonPrincipal, botonSecundario, entrada, franja } from '@/maqueta/estilos';
 import { Escena } from '@/maqueta/escena';
 import { DialogoExportar } from '@/maqueta/exportar';
 import { buscarFondo, fondoInicial } from '@/maqueta/fondos';
 import { Icono, TRAZOS } from '@/maqueta/iconos';
+import { BotonImportar } from '@/maqueta/importar';
 import { ListaDelDia } from '@/maqueta/lista-del-dia';
 import { useCanciones } from '@/maqueta/use-canciones';
 import { useFondos } from '@/maqueta/use-fondos';
@@ -45,7 +48,7 @@ const simplificar = (texto: string): string =>
 export default function Operador() {
   const guardadas = useCanciones();
   const biblioteca = guardadas.canciones;
-  const [elegida, setVista] = useState<'cancion' | 'todas' | 'fondos'>('todas');
+  const [vista, setVista] = useState<'cancion' | 'todas' | 'fondos'>('cancion');
   const [busqueda, setBusqueda] = useState('');
   const [frase, setFrase] = useState('');
   const [candidata, setCandidata] = useState(0);
@@ -57,6 +60,8 @@ export default function Operador() {
   const [abierta, setAbierta] = useState<string | null>(null);
   // Lo que ve el público no cambia al abrir otra canción, solo al elegir una diapositiva.
   const [vivo, setVivo] = useState<Posicion | null>(null);
+  /** Lo que ya estaba en pantalla al abrir el operador, hasta poder ubicarlo en su canción. */
+  const [recuperado, setRecuperado] = useState<Contenido | null>(null);
   const [corrigiendo, setCorrigiendo] = useState<Posicion | null>(null);
   const guardado = useFondos();
   const { fondos } = guardado;
@@ -71,8 +76,6 @@ export default function Operador() {
   const lista = listas[fecha] ?? [];
   const buscarCancion = (id: string | null | undefined) => biblioteca.find((c) => c.id === id);
   const cancion = buscarCancion(abierta);
-  // Sin canción abierta no hay nada que mostrar en su vista.
-  const vista = elegida === 'cancion' && !cancion ? 'todas' : elegida;
   const fondo = buscarFondo(fondos, idDeFondo);
   /** Una canción puede recordar un fondo que ya se eliminó. */
   const fondoPropio = (c: Cancion | undefined) => fondos.find((f) => f.id === c?.fondo)?.id;
@@ -86,12 +89,36 @@ export default function Operador() {
 
   const enVivo = buscarCancion(vivo?.cancion)?.diapositivas ?? [];
   const siguiente = vivo ? enVivo[vivo.diapositiva + 1] : undefined;
-  const lineas = sinLetra || !vivo ? [] : (enVivo[vivo.diapositiva]?.lineas ?? []);
+  const enPantalla = vivo ? enVivo[vivo.diapositiva] : undefined;
+  const contenido: Contenido | null =
+    recuperado ??
+    (vivo && enPantalla
+      ? {
+          origen: { tipo: 'cancion', cancionId: vivo.cancion, diapositiva: vivo.diapositiva },
+          lineas: enPantalla.lineas,
+        }
+      : null);
+  const lineas = sinLetra ? [] : (contenido?.lineas ?? []);
   const cancionSiguiente = lista[vivo ? lista.indexOf(vivo.cancion) + 1 : 0];
   const siguienteAbierta =
     vista === 'cancion' && cancionSiguiente !== undefined && cancionSiguiente === abierta;
 
-  const conectado = useProyector({ lineas, fondo, negro, logo });
+  const { conectado, sinServidor } = useProyector(
+    { contenido, fondoId: idDeFondo, negro, sinLetra, logo },
+    (guardada) => {
+      setFondo(guardada.fondoId);
+      setNegro(guardada.negro);
+      setSinLetra(guardada.sinLetra);
+      setLogo(guardada.logo);
+      setRecuperado(guardada.contenido);
+      if (guardada.contenido) {
+        const { cancionId, diapositiva } = guardada.contenido.origen;
+        setVivo({ cancion: cancionId, diapositiva });
+        setAbierta(cancionId);
+        setVista('cancion');
+      }
+    },
+  );
 
   const abrir = (id: string) => {
     setAbierta(id);
@@ -104,7 +131,13 @@ export default function Operador() {
     if (posicion.cancion !== vivo?.cancion) {
       setFondo(fondoPropio(buscarCancion(posicion.cancion)) ?? idDeFondo);
     }
+    setRecuperado(null);
     setVivo(posicion);
+  };
+  /** Vuelve a la canción abierta, o a la vista vacía si no hay ninguna. */
+  const cerrarTodas = () => {
+    setBusqueda('');
+    setVista('cancion');
   };
   const pasarASiguiente = () => {
     if (cancionSiguiente === undefined) return;
@@ -128,6 +161,21 @@ export default function Operador() {
     setFecha(fechaDeHoy());
   }, []);
 
+  // La canción pudo cambiar en el editor: se busca dónde quedó lo que el público está viendo.
+  useEffect(() => {
+    if (!recuperado || enVivo.length === 0) return;
+    const { cancionId, diapositiva } = recuperado.origen;
+    const texto = recuperado.lineas.join('\n');
+    const iguales = enVivo.flatMap((d, i) => (d.lineas.join('\n') === texto ? [i] : []));
+    const cercana = iguales.sort(
+      (a, b) => Math.abs(a - diapositiva) - Math.abs(b - diapositiva),
+    )[0];
+    // Si ya no está, se deja en pantalla lo que había hasta que el operador elija.
+    if (cercana === undefined) return;
+    setVivo({ cancion: cancionId, diapositiva: cercana });
+    setRecuperado(null);
+  }, [recuperado, enVivo]);
+
   // Sin dependencias a propósito: los atajos usan siempre el estado más reciente.
   useEffect(() => {
     const alPulsar = (e: KeyboardEvent) => {
@@ -140,9 +188,18 @@ export default function Operador() {
         return;
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // Antes de mirar los campos: Esc también debe salir desde el buscador.
+      if (tecla === 'escape' && vista === 'todas') {
+        e.preventDefault();
+        if (e.target instanceof HTMLInputElement) e.target.blur();
+        cerrarTodas();
+        return;
+      }
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
 
-      const mover = (paso: number) =>
+      const mover = (paso: number) => {
+        if (enVivo.length === 0) return;
+        setRecuperado(null);
         setVivo(
           (v) =>
             v && {
@@ -150,6 +207,7 @@ export default function Operador() {
               diapositiva: Math.min(Math.max(v.diapositiva + paso, 0), enVivo.length - 1),
             },
         );
+      };
       if (tecla === 'arrowright' || tecla === 'arrowdown') mover(1);
       else if (tecla === 'arrowleft' || tecla === 'arrowup') mover(-1);
       else if (tecla === 'n') setNegro(!negro);
@@ -262,6 +320,7 @@ export default function Operador() {
           <Icono trazo={TRAZOS.mas} className="size-4" />
           Nueva canción
         </Link>
+        <Creditos className="shrink-0 border-t border-costura px-3 py-2" />
       </aside>
 
       {vista === 'fondos' ? (
@@ -280,6 +339,7 @@ export default function Operador() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-costura bg-cabecera px-5 py-3">
             <h2 className="text-xl font-bold">{busqueda ? 'Resultados' : 'Todas las canciones'}</h2>
             <div className="flex flex-wrap gap-2 text-sm font-semibold">
+              <BotonImportar alTerminar={() => void guardadas.cargar()} />
               <button
                 type="button"
                 onClick={() => exportar.current?.showModal()}
@@ -295,6 +355,15 @@ export default function Operador() {
                 <Icono trazo={TRAZOS.mas} className="size-4" />
                 Nueva canción
               </Link>
+              <button
+                type="button"
+                aria-label="Cerrar todas las canciones"
+                title="Cerrar (Esc)"
+                onClick={cerrarTodas}
+                className="rounded-md p-2.5 text-tenue transition-colors duration-150 hover:bg-relieve hover:text-tinta"
+              >
+                <Icono trazo={TRAZOS.cerrar} className="size-4" />
+              </button>
             </div>
           </div>
           <ul className="min-h-0 flex-1 overflow-y-auto">
@@ -314,7 +383,9 @@ export default function Operador() {
                     </span>
                     <span className="block truncate text-xs text-tenue">{c.autor}</span>
                   </span>
-                  <span className="w-8 text-sm font-semibold">{c.tono}</span>
+                  <span className="shrink-0 text-right text-sm font-semibold whitespace-nowrap">
+                    {textoDeTonos(c.tonos)}
+                  </span>
                   <span className="w-10 text-right text-sm text-tenue tabular-nums">{c.tempo}</span>
                 </button>
                 <BotonDeLista
@@ -361,7 +432,10 @@ export default function Operador() {
               </div>
               <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                 <dl className="mr-1 flex overflow-hidden rounded-md border border-costura bg-barra/60 shadow-hundido">
-                  <Dato nombre="Tono" valor={cancion.tono} />
+                  <Dato
+                    nombre={cancion.tonos.length > 1 ? 'Tonos' : 'Tono'}
+                    valor={textoDeTonos(cancion.tonos) || null}
+                  />
                   <Dato nombre="Tempo" valor={cancion.tempo} />
                 </dl>
                 <Link
@@ -508,7 +582,34 @@ export default function Operador() {
             </label>
           </div>
         </main>
-      ) : null}
+      ) : (
+        <main className="flex min-h-80 flex-col items-center justify-center gap-3 bg-cabina p-8 text-center">
+          {guardadas.estado === 'cargando' || planeadas.estado === 'cargando' ? (
+            <p className="text-tenue">Cargando…</p>
+          ) : (
+            <>
+              <Icono trazo={TRAZOS.canciones} className="size-12 text-tenue/50" />
+              <h2 className="text-xl font-bold">
+                {planeadas.estado === 'lista' && lista.length === 0
+                  ? `No hay canciones en ${nombreDeLista}`
+                  : 'Ninguna canción abierta'}
+              </h2>
+              <p className="max-w-sm text-tenue">
+                {planeadas.estado === 'lista' && lista.length === 0
+                  ? 'Busca las que se van a cantar y agrégalas a la lista.'
+                  : 'Elige una de la lista o búscala entre todas.'}
+              </p>
+              <button
+                type="button"
+                onClick={() => setVista('todas')}
+                className={`${botonPrincipal} mt-2 font-semibold`}
+              >
+                Ver todas las canciones
+              </button>
+            </>
+          )}
+        </main>
+      )}
 
       <aside className="flex min-h-0 flex-col bg-lateral lg:overflow-y-auto">
         <div className={`${franja} border-t-0`}>
@@ -516,11 +617,15 @@ export default function Operador() {
           <p
             role="status"
             className={`ml-auto flex items-center gap-1.5 text-xs font-semibold ${
-              conectado ? '' : 'rounded-sm bg-vivo px-2 py-0.5 text-barra'
+              conectado && !sinServidor ? '' : 'rounded-sm bg-vivo px-2 py-0.5 text-barra'
             }`}
           >
-            {conectado && <span className="size-2 rounded-full bg-emerald-400" />}
-            {conectado ? 'Proyector conectado' : 'Sin proyector'}
+            {conectado && !sinServidor && <span className="size-2 rounded-full bg-emerald-400" />}
+            {sinServidor
+              ? 'Sin servidor'
+              : conectado
+                ? 'Proyector conectado'
+                : 'Sin proyector'}
           </p>
         </div>
         <Escena
@@ -662,9 +767,15 @@ export default function Operador() {
             enVivo[vivo.diapositiva]?.seccion === enCorreccion.seccion &&
             enVivo[vivo.diapositiva]?.indice === enCorreccion.indice
           }
-          alGuardar={(nuevas) =>
-            void guardadas.corregir(corrigiendo.cancion, enCorreccion, nuevas)
-          }
+          alGuardar={(nuevas) => {
+            if (
+              corrigiendo.cancion === vivo?.cancion &&
+              corrigiendo.diapositiva === vivo.diapositiva
+            ) {
+              setRecuperado(null);
+            }
+            void guardadas.corregir(corrigiendo.cancion, enCorreccion, nuevas);
+          }}
           alCerrar={() => setCorrigiendo(null)}
         />
       )}

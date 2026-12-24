@@ -6,9 +6,16 @@ export async function pedir(ruta: string, opciones?: RequestInit): Promise<Respo
   throw new Error(cuerpo?.message ?? 'El servidor no pudo completar la acción');
 }
 
-export const enviarJson = (ruta: string, method: 'POST' | 'PUT', cuerpo: unknown) =>
+export const enviarJson = (
+  ruta: string,
+  method: 'POST' | 'PUT',
+  cuerpo: unknown,
+  limiteMs = 8000,
+) =>
   pedir(ruta, {
     method,
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(cuerpo),
+    // Sin límite, un corte de red dejaría esperando a los cambios siguientes.
+    signal: AbortSignal.timeout(limiteMs),
   });

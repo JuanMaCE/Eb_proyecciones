@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { Cancion } from './datos';
+import { type Cancion, textoDeTonos } from './datos';
 import { franja } from './estilos';
 import { Icono, TRAZOS } from './iconos';
 
@@ -144,8 +144,8 @@ export function ListaDelDia(props: Props) {
                     className="size-2 rounded-full bg-vivo ring-2 ring-costura/50"
                   />
                 )}
-                <span className="w-6 text-right text-sm font-semibold opacity-80">
-                  {cancion.tono}
+                <span className="min-w-6 shrink-0 text-right text-sm font-semibold whitespace-nowrap opacity-80">
+                  {textoDeTonos(cancion.tonos)}
                 </span>
               </button>
             </li>

@@ -7,6 +7,9 @@ import { AsignarFondo } from './asignar-fondo';
 import { CorregirDiapositiva } from './corregir-diapositiva';
 import { CrearCancion } from './crear-cancion';
 import { EditarCancion } from './editar-cancion';
+import { EliminarCancion } from './eliminar-cancion';
+import { ExportarCanciones } from './exportar-canciones';
+import { ImportarCanciones } from './importar-canciones';
 import { ListarCanciones } from './listar-canciones';
 import { ObtenerCancion } from './obtener-cancion';
 
@@ -28,6 +31,7 @@ function preparar() {
           c.datos.autorPrincipalId === datos.autorPrincipalId &&
           normalizar(c.datos.titulo) === normalizar(datos.titulo),
       ),
+    eliminar: async (id: string) => void filas.delete(id),
     guardar: async (c: Cancion) => void filas.set(c.id, copia(c)),
   };
   const autores = {
@@ -36,9 +40,13 @@ function preparar() {
     buscarPorIds: async (ids: string[]) => [...personas.values()].filter((a) => ids.includes(a.id)),
     guardar: async (a: Autor) => void personas.set(a.id, a),
   };
+  const crear = new CrearCancion(canciones, autores);
   return {
     personas,
-    crear: new CrearCancion(canciones, autores),
+    crear,
+    eliminar: new EliminarCancion(canciones),
+    exportar: new ExportarCanciones(canciones, autores),
+    importar: new ImportarCanciones(crear),
     editar: new EditarCancion(canciones, autores),
     listar: new ListarCanciones(canciones, autores),
     obtener: new ObtenerCancion(canciones, autores),
@@ -52,7 +60,7 @@ const escrita = {
   autor: 'Gateway',
   coautores: ['Julissa'],
   letra: '[Coro]\nuno\n\n[Puente]\ndos\n\n[Coro]',
-  tono: 'F',
+  tonos: ['F', 'G'],
   tempo: 97,
   fondo: 'aurora',
 };
@@ -75,7 +83,7 @@ describe('Canciones', () => {
       titulo: 'ABRE LOS CIELOS',
       autor: 'Julissa',
       coautores: [],
-      tono: null,
+      tonos: [],
       tempo: null,
       fondo: null,
       letraTexto: '[Coro]\nuno',
@@ -108,7 +116,7 @@ describe('Canciones', () => {
     await corregir.ejecutar({ id, seccion: 'Coro', indice: 0, lineas: ['UNO'] });
     await asignarFondo.ejecutar({ id });
     expect(await obtener.ejecutar(id)).toMatchObject({
-      tono: 'F',
+      tonos: ['F', 'G'],
       fondo: null,
       letraTexto: escrita.letra.replace('uno', 'UNO'),
     });
@@ -121,5 +129,37 @@ describe('Canciones', () => {
     expect(await editar.ejecutar({ ...escrita, id })).toBe(false);
     expect(await corregir.ejecutar({ id, seccion: 'Coro', indice: 0, lineas: ['a'] })).toBe(false);
     expect(await asignarFondo.ejecutar({ id })).toBe(false);
+  });
+
+  it('lo exportado se importa igual en otra computadora, y repetirlo no duplica', async () => {
+    const origen = preparar();
+    const { id } = await origen.crear.ejecutar(escrita);
+    await origen.crear.ejecutar({ ...escrita, titulo: 'No elegida' });
+    const { canciones } = await origen.exportar.ejecutar([id]);
+
+    const destino = preparar();
+    expect(await destino.importar.ejecutar(canciones)).toMatchObject({ creadas: 1 });
+    const [copia] = await destino.listar.ejecutar();
+    expect(copia).toEqual({ ...(await origen.obtener.ejecutar(id)), id: copia?.id, fondo: null });
+    expect(await destino.importar.ejecutar(canciones)).toEqual({
+      creadas: 0,
+      repetidas: ['Abre los cielos'],
+      rechazadas: [],
+    });
+  });
+
+  it('importa las válidas aunque otra tenga un problema', async () => {
+    const { importar } = preparar();
+    const resultado = await importar.ejecutar([{ ...escrita, tonos: ['Z'] }, escrita]);
+    expect(resultado.creadas).toBe(1);
+    expect(resultado.rechazadas).toMatchObject([{ titulo: 'Abre los cielos' }]);
+  });
+
+  it('elimina una sola vez', async () => {
+    const { crear, eliminar, listar } = preparar();
+    const { id } = await crear.ejecutar(escrita);
+    expect(await eliminar.ejecutar(id)).toBe(true);
+    expect(await listar.ejecutar()).toEqual([]);
+    expect(await eliminar.ejecutar(id)).toBe(false);
   });
 });

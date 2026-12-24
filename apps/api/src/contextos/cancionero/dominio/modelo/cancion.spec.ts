@@ -4,6 +4,7 @@ import { Cancion } from './cancion';
 import { EnlaceYoutube } from './enlace-youtube';
 import { Letra } from './letra';
 import { Tempo } from './tempo';
+import { Tonalidades } from './tonalidades';
 import { Tono } from './tono';
 
 const base = {
@@ -11,6 +12,7 @@ const base = {
   autorPrincipalId: 'a',
   coautorIds: ['b'],
   letra: Letra.desdeTexto('[Coro]\nuno'),
+  tonos: Tonalidades.crear([]),
 };
 
 describe('Cancion', () => {
@@ -45,6 +47,13 @@ describe('Datos musicales', () => {
   it.each(['F', 'Bb', 'C#m'])('acepta el tono %s', (t) => expect(Tono.crear(t).valor).toBe(t));
   it.each(['H', 'Fa', 'f', ''])('rechaza el tono "%s"', (t) => {
     expect(() => Tono.crear(t)).toThrow(DatoInvalido);
+  });
+  it('admite hasta tres tonos distintos y conserva su orden', () => {
+    expect(Tonalidades.crear([' G ', 'F', 'C#m']).valores).toEqual(['G', 'F', 'C#m']);
+    expect(Tonalidades.crear([]).valores).toEqual([]);
+    expect(() => Tonalidades.crear(['A', 'B', 'C', 'D'])).toThrow(DatoInvalido);
+    expect(() => Tonalidades.crear(['F', 'F'])).toThrow(DatoInvalido);
+    expect(() => Tonalidades.crear(['F', 'H'])).toThrow(DatoInvalido);
   });
   it.each([19, 301, 97.5, Number.NaN])('rechaza el tempo %s', (t) => {
     expect(() => Tempo.crear(t)).toThrow(DatoInvalido);

@@ -3,14 +3,14 @@ import { DatoInvalido } from '../errores';
 import type { EnlaceYoutube } from './enlace-youtube';
 import type { Letra, UbicacionDeDiapositiva } from './letra';
 import type { Tempo } from './tempo';
-import type { Tono } from './tono';
+import type { Tonalidades } from './tonalidades';
 
 export interface DatosDeCancion {
   titulo: string;
   autorPrincipalId: string;
   coautorIds: string[];
   letra: Letra;
-  tono?: Tono;
+  tonos: Tonalidades;
   tempo?: Tempo;
   youtube?: EnlaceYoutube;
   /** Fondo que entra al proyectarla. Pertenece a otro contexto: aquí solo se conoce su id. */

@@ -11,3 +11,6 @@ next-env.d.ts
 !/files/*/
 !/files/*/.gitkeep
 /files/.temporales/
+
+# Copias de la base y de los fondos
+/respaldos/

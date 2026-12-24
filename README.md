@@ -20,8 +20,7 @@ En la PC principal abre <http://localhost:3100> (la detección de monitores exig
 ## Fondos
 
 Los archivos se guardan en `files/` (`videos/`, `imagenes/` y `miniaturas/`) y la tabla `fondos` guarda
-su nombre, tipo y ubicación. No se suben al repositorio: para respaldar o cambiar de computadora hay
-que copiar `files/` **y** la base de datos.
+su nombre, tipo y ubicación. No se suben al repositorio.
 
 Copiar un video a mano en la carpeta no lo agrega; hazlo desde **Fondos** en el operador.
 
@@ -33,13 +32,41 @@ Copiar un video a mano en la carpeta no lo agrega; hazlo desde **Fondos** en el 
 | `GET /api/canciones/:id` | Una canción |
 | `POST /api/canciones` | Crear |
 | `PUT /api/canciones/:id` | Editar completa: un dato opcional que no se envíe se borra |
+| `DELETE /api/canciones/:id` | Eliminar; también sale de las listas |
+| `POST /api/canciones/exportar` | Archivo JSON con las canciones elegidas |
+| `POST /api/canciones/importar` | Agregar las de ese archivo; las que ya existen no se cambian |
 | `PUT /api/canciones/:id/diapositiva` | Corregir una diapositiva y sus repeticiones |
 | `PUT /api/canciones/:id/fondo` | Cambiar o quitar (`null`) su fondo |
 
 ## Listas
 
 `GET /api/listas` devuelve todas. `PUT /api/listas/:fecha` deja la de ese día como se envíe y la crea si
-no existe. La base no permite borrar una canción que esté en alguna lista.
+no existe.
+
+## Pantalla
+
+La API guarda en memoria lo que ve el público y lo envía al instante a cada `/proyector` abierto, en esta
+o en otra computadora de la red.
+
+| Ruta | Acción |
+| --- | --- |
+| `GET /api/pantalla` | Lo que está en pantalla y cuántos proyectores hay conectados |
+| `PUT /api/pantalla` | Cambiarlo |
+| `GET /api/pantalla/cambios` | Conexión permanente (SSE) por la que cada proyector recibe los cambios |
+
+Si la API se reinicia, el operador abierto le vuelve a enviar lo que tenía. Si deja de responder, el
+proyector abierto en el mismo navegador que el operador sigue funcionando.
+
+## Respaldo
+
+```sh
+pnpm respaldar                       # en respaldos/, dentro del proyecto
+pnpm respaldar /ruta/de/la/usb       # mejor: en otro disco
+pnpm restaurar respaldos/2026-12-24_10-30-00
+```
+
+Incluye canciones, listas y fondos. Restaurar reemplaza todo lo actual: pide confirmación y antes guarda
+un respaldo de lo que hay. También sirve para pasar todo a otra computadora con el proyecto instalado.
 
 ## Desarrollo
 

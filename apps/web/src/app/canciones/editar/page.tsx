@@ -42,7 +42,7 @@ export default async function EditarCancion({
         titulo: c.titulo,
         autor: c.autor,
         invitados: c.coautores.join(', '),
-        tono: c.tono ?? '',
+        tonos: c.tonos,
         tempo: c.tempo === null ? '' : String(c.tempo),
         youtube: c.youtube ?? '',
         fondo: c.fondo ?? '',

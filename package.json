@@ -10,6 +10,8 @@
     "test": "pnpm --filter @eb/api test",
     "db:up": "docker compose up -d --wait db",
     "db:generate": "pnpm --filter @eb/api db:generate",
-    "db:migrate": "pnpm --filter @eb/api db:migrate"
+    "db:migrate": "pnpm --filter @eb/api db:migrate",
+    "respaldar": "node scripts/respaldo.mjs respaldar",
+    "restaurar": "node scripts/respaldo.mjs restaurar"
   }
 }

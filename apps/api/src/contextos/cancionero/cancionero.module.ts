@@ -3,6 +3,9 @@ import { AsignarFondo } from './aplicacion/casos-de-uso/asignar-fondo';
 import { CorregirDiapositiva } from './aplicacion/casos-de-uso/corregir-diapositiva';
 import { CrearCancion } from './aplicacion/casos-de-uso/crear-cancion';
 import { EditarCancion } from './aplicacion/casos-de-uso/editar-cancion';
+import { EliminarCancion } from './aplicacion/casos-de-uso/eliminar-cancion';
+import { ExportarCanciones } from './aplicacion/casos-de-uso/exportar-canciones';
+import { ImportarCanciones } from './aplicacion/casos-de-uso/importar-canciones';
 import { ListarCanciones } from './aplicacion/casos-de-uso/listar-canciones';
 import { ObtenerCancion } from './aplicacion/casos-de-uso/obtener-cancion';
 import {
@@ -54,6 +57,22 @@ const REPOSITORIOS = [REPOSITORIO_DE_CANCIONES, REPOSITORIO_DE_AUTORES];
       provide: AsignarFondo,
       useFactory: (c: RepositorioDeCanciones) => new AsignarFondo(c),
       inject: [REPOSITORIO_DE_CANCIONES],
+    },
+    {
+      provide: EliminarCancion,
+      useFactory: (c: RepositorioDeCanciones) => new EliminarCancion(c),
+      inject: [REPOSITORIO_DE_CANCIONES],
+    },
+    {
+      provide: ExportarCanciones,
+      useFactory: (c: RepositorioDeCanciones, a: RepositorioDeAutores) =>
+        new ExportarCanciones(c, a),
+      inject: REPOSITORIOS,
+    },
+    {
+      provide: ImportarCanciones,
+      useFactory: (crear: CrearCancion) => new ImportarCanciones(crear),
+      inject: [CrearCancion],
     },
   ],
 })

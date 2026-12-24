@@ -6,6 +6,7 @@ import { type InputHTMLAttributes, useEffect, useRef, useState } from 'react';
 import { botonPrincipal, botonSecundario } from './estilos';
 import { buscarFondo } from './fondos';
 import { EditorDeLetra } from './editor-de-letra';
+import { EliminarCancion } from './eliminar-cancion';
 import { Escena } from './escena';
 import { enviarJson } from './pedir';
 import { useFondos } from './use-fondos';
@@ -15,7 +16,7 @@ export interface CancionEditable {
   titulo: string;
   autor: string;
   invitados: string;
-  tono: string;
+  tonos: string[];
   tempo: string;
   youtube: string;
   fondo: string;
@@ -26,7 +27,7 @@ const VACIA: CancionEditable = {
   titulo: '',
   autor: '',
   invitados: '',
-  tono: '',
+  tonos: [],
   tempo: '',
   youtube: '',
   fondo: '',
@@ -34,6 +35,7 @@ const VACIA: CancionEditable = {
 };
 
 const NOTAS = 'C C# Db D Eb E F F# Gb G G# Ab A Bb B'.split(' ');
+const MAXIMO_DE_TONOS = 3;
 const estiloCampo =
   'mt-1.5 w-full rounded-md border border-costura bg-barra/80 shadow-hundido px-3 py-2 text-base text-tinta placeholder:text-tenue/70 aria-invalid:border-aviso';
 
@@ -46,7 +48,7 @@ const paraGuardar = (c: CancionEditable) => ({
     .map((n) => n.trim())
     .filter(Boolean),
   letra: c.letra,
-  tono: c.tono || undefined,
+  tonos: c.tonos,
   tempo: c.tempo ? Number(c.tempo) : undefined,
   youtube: c.youtube.trim() || undefined,
   fondo: c.fondo || undefined,
@@ -67,9 +69,19 @@ export function EditorDeCancion({ id, inicial }: { id?: string; inicial?: Cancio
   const total = bloques.reduce((n, b) => n + b.diapositivas.length, 0);
   const { fondos } = useFondos();
   const fondo = buscarFondo(fondos, cancion.fondo);
-  const cambiar = (campo: keyof CancionEditable) => (valor: string) => {
+  const cambiar = (campo: Exclude<keyof CancionEditable, 'tonos'>) => (valor: string) => {
     setRechazo(null);
     setCancion((c) => ({ ...c, [campo]: valor }));
+  };
+
+  /** Elegir "Sin tono" quita ese y acerca los siguientes. */
+  const cambiarTono = (posicion: number, valor: string) => {
+    setRechazo(null);
+    setCancion((c) => {
+      const tonos = [...c.tonos];
+      tonos[posicion] = valor;
+      return { ...c, tonos: tonos.filter(Boolean) };
+    });
   };
 
   const falta = !cancion.titulo.trim()
@@ -157,35 +169,42 @@ export function EditorDeCancion({ id, inicial }: { id?: string; inicial?: Cancio
           alCambiar={cambiar('invitados')}
           placeholder="Separados por comas"
         />
-        <div className="grid grid-cols-2 gap-3">
-          <label className="block text-sm text-tenue">
-            Tono
-            <select
-              value={cancion.tono}
-              onChange={(e) => cambiar('tono')(e.target.value)}
-              className={estiloCampo}
-            >
-              <option value="">Sin tono</option>
-              <optgroup label="Mayores">
-                {NOTAS.map((n) => (
-                  <option key={n}>{n}</option>
+        <fieldset>
+          <legend className="text-sm text-tenue">Tonos, en el orden en que suenan</legend>
+          <div className="grid grid-cols-3 gap-2">
+            {/* Siempre queda un campo libre para agregar otro, hasta el máximo. */}
+            {[...cancion.tonos, ''].slice(0, MAXIMO_DE_TONOS).map((tono, n) => (
+              <select
+                key={n}
+                aria-label={`Tono ${n + 1}`}
+                value={tono}
+                onChange={(e) => cambiarTono(n, e.target.value)}
+                className={`${estiloCampo}`}
+              >
+                <option value="">{n === 0 || tono ? 'Sin tono' : 'Otro'}</option>
+                {['', 'm'].map((modo) => (
+                  <optgroup key={modo} label={modo ? 'Menores' : 'Mayores'}>
+                    {NOTAS.map((nota) => nota + modo).map((opcion) => (
+                      <option
+                        key={opcion}
+                        disabled={opcion !== tono && cancion.tonos.includes(opcion)}
+                      >
+                        {opcion}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
-              </optgroup>
-              <optgroup label="Menores">
-                {NOTAS.map((n) => (
-                  <option key={n}>{`${n}m`}</option>
-                ))}
-              </optgroup>
-            </select>
-          </label>
-          <Campo
-            etiqueta="Tempo"
-            valor={cancion.tempo}
-            alCambiar={(v) => cambiar('tempo')(v.replace(/\D/g, '').slice(0, 3))}
-            inputMode="numeric"
-            placeholder="BPM"
-          />
-        </div>
+              </select>
+            ))}
+          </div>
+        </fieldset>
+        <Campo
+          etiqueta="Tempo"
+          valor={cancion.tempo}
+          alCambiar={(v) => cambiar('tempo')(v.replace(/\D/g, '').slice(0, 3))}
+          inputMode="numeric"
+          placeholder="BPM"
+        />
         <Campo
           etiqueta="Enlace de YouTube"
           type="url"
@@ -213,6 +232,7 @@ export function EditorDeCancion({ id, inicial }: { id?: string; inicial?: Cancio
             {fondos.find((f) => f.id === cancion.fondo)?.nombre ?? 'Usará el que esté en pantalla.'}
           </p>
         </fieldset>
+        {id && inicial && <EliminarCancion id={id} titulo={inicial.titulo} />}
       </aside>
 
       <main className="flex min-h-0 flex-col bg-cabina">

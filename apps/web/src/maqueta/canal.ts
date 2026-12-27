@@ -1,7 +1,23 @@
+export interface OrigenDeVersiculo {
+  tipo: 'versiculo';
+  version: string;
+  libro: string;
+  capitulo: number;
+  versiculo: number;
+  parte: number;
+}
+
+/** Lo que va en pequeño junto a un versículo: "Juan 3:16 · NTV" y los derechos de autor. */
+export interface Pie {
+  cita: string;
+  aviso: string;
+}
+
 export interface Contenido {
   /** De dónde salió, para que el operador pueda continuar desde ahí. */
-  origen: { tipo: 'cancion'; cancionId: string; diapositiva: number };
+  origen: { tipo: 'cancion'; cancionId: string; diapositiva: number } | OrigenDeVersiculo;
   lineas: string[];
+  pie?: Pie;
 }
 
 /** Lo que ve el público, como lo guarda la API. */

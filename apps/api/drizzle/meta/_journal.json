@@ -71,6 +71,13 @@
       "when": 1798146205845,
       "tag": "0009_tonos-de-mujer-y-hombre",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798154814144,
+      "tag": "0010_biblia-capitulos",
+      "breakpoints": true
     }
   ]
 }

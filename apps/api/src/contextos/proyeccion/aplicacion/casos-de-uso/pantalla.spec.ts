@@ -13,6 +13,15 @@ const estado: EstadoDePantalla = {
   logo: false,
 };
 
+const versiculo: EstadoDePantalla = {
+  ...estado,
+  contenido: {
+    origen: { tipo: 'versiculo', version: 'ntv', libro: 'JOH', capitulo: 3, versiculo: 16, parte: 0 },
+    lineas: ['uno'],
+    pie: { cita: 'Juan 3:16 · NTV', aviso: '©' },
+  },
+};
+
 function preparar() {
   const enviados: EstadoDePantalla[] = [];
   const transmisor = {
@@ -37,7 +46,14 @@ describe('Pantalla', () => {
     expect(enviados).toEqual([estado, { ...estado, negro: true }]);
   });
 
+  it('muestra un versículo con su cita y su aviso', async () => {
+    const { enviados, cambiar } = preparar();
+    await cambiar.ejecutar(versiculo);
+    expect(enviados).toEqual([versiculo]);
+  });
+
   it.each([
+    ['con un versículo sin aviso', { ...versiculo, contenido: { ...versiculo.contenido!, pie: undefined } }],
     ['sin texto', { ...estado, contenido: { ...estado.contenido!, lineas: [' '] } }],
     ['con un fondo inválido', { ...estado, fondoId: '../x' }],
   ])('un cambio %s no llega al público', async (_caso, invalido) => {

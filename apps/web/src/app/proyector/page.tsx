@@ -26,6 +26,7 @@ export default function Proyector() {
     >
       <Escena
         lineas={pantalla?.sinLetra ? [] : (pantalla?.contenido?.lineas ?? [])}
+        pie={pantalla?.contenido?.pie}
         fondo={elegido ?? anterior}
         negro={pantalla?.negro ?? false}
         logo={pantalla?.logo ?? true}

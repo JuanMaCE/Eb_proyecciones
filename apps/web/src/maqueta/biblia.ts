@@ -1,4 +1,4 @@
-import ejemplo from './biblia-de-ejemplo.json';
+import libros from './libros.json';
 import { simplificar } from './simplificar';
 
 export type GrupoDeLibros =
@@ -24,32 +24,37 @@ export interface Version {
   id: string;
   sigla: string;
   nombre: string;
-  licencia: string;
+  /** `local`: completa en esta computadora. `api`: se pide por internet. */
+  origen: 'local' | 'api';
+}
+
+/** Deja claro cuáles dependen de internet: "NTV (API)". */
+export const etiquetaDe = ({ sigla, origen }: Version): string =>
+  origen === 'api' ? `${sigla} (API)` : sigla;
+
+export interface Versiculo {
+  numero: number;
+  /** Último que abarca: The Message une varios, como 1-3. */
+  hasta: number;
+  texto: string;
+}
+
+export interface Capitulo {
+  versiculos: Versiculo[];
+  /** Derechos de autor, que deben mostrarse junto al texto. */
+  aviso: string;
 }
 
 export interface DiapositivaBiblica {
   versiculo: number;
+  /** Último versículo que abarca el texto. Igual a `versiculo` si es uno solo. */
+  hasta: number;
   /** Un versículo largo ocupa varias diapositivas, desde 0. */
   parte: number;
   lineas: string[];
 }
 
-export const LIBROS = ejemplo.libros as Libro[];
-
-export const VERSIONES: Version[] = [
-  {
-    id: 'rv1909',
-    sigla: 'RV1909',
-    nombre: 'Reina-Valera 1909',
-    licencia: 'Reina-Valera 1909. Dominio público.',
-  },
-  {
-    id: 'vbl',
-    sigla: 'VBL',
-    nombre: 'Versión Biblia Libre',
-    licencia: 'Versión Biblia Libre © 2025 Jonathan Gallagher. Licencia CC BY-SA 4.0.',
-  },
-];
+export const LIBROS = libros as Libro[];
 
 /** Un color por grupo, para ubicar el libro sin leer. El coral queda para lo que está en pantalla. */
 export const COLORES: Record<GrupoDeLibros, string> = {
@@ -99,30 +104,10 @@ function enLineas(texto: string): string[] {
 export const partirVersiculo = (texto: string): string[][] =>
   cortar(texto, Math.ceil(texto.length / LETRAS_POR_DIAPOSITIVA)).map(enLineas);
 
-/** Solo Génesis 1, Salmos 23 y Juan 3 traen su texto real; el resto es de relleno. */
-function textoDe(version: Version, libro: Libro, capitulo: number): string[] {
-  const textos = ejemplo.textos as Record<string, Record<string, string[]>>;
-  return (
-    textos[version.id]?.[`${libro.codigo} ${capitulo}`] ??
-    Array.from(
-      { length: libro.versiculos[capitulo - 1] ?? 0 },
-      (_, i) => `Texto de ejemplo de ${libro.nombre} ${capitulo}:${i + 1}.`,
-    )
-  );
-}
-
 /** El capítulo como diapositivas: una por versículo, o varias si es largo. */
-export const diapositivasDe = (
-  version: Version,
-  libro: Libro,
-  capitulo: number,
-): DiapositivaBiblica[] =>
-  textoDe(version, libro, capitulo).flatMap((texto, i) =>
-    partirVersiculo(texto).map((lineas, parte) => ({
-      versiculo: i + 1,
-      parte,
-      lineas,
-    })),
+export const diapositivasDe = (versiculos: Versiculo[]): DiapositivaBiblica[] =>
+  versiculos.flatMap(({ numero, hasta, texto }) =>
+    partirVersiculo(texto).map((lineas, parte) => ({ versiculo: numero, hasta, parte, lineas })),
   );
 
 export interface Pasaje {

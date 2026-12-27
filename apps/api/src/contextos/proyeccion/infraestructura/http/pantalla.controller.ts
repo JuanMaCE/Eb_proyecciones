@@ -12,12 +12,23 @@ import { TransmisorDePantallaSse } from './transmisor-de-pantalla.sse';
 const cuerpoPantalla = z.object({
   contenido: z
     .object({
-      origen: z.object({
-        tipo: z.literal('cancion'),
-        cancionId: z.uuid(),
-        diapositiva: z.number(),
-      }),
+      origen: z.discriminatedUnion('tipo', [
+        z.object({
+          tipo: z.literal('cancion'),
+          cancionId: z.uuid(),
+          diapositiva: z.number(),
+        }),
+        z.object({
+          tipo: z.literal('versiculo'),
+          version: z.string(),
+          libro: z.string(),
+          capitulo: z.number(),
+          versiculo: z.number(),
+          parte: z.number(),
+        }),
+      ]),
       lineas: z.array(z.string()),
+      pie: z.object({ cita: z.string(), aviso: z.string() }).optional(),
     })
     .nullable(),
   fondoId: z.string(),

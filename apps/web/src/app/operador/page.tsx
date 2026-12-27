@@ -58,6 +58,8 @@ export default function Operador() {
   /** Lo que ya estaba en pantalla al abrir el operador, hasta poder ubicarlo en su canción. */
   const [recuperado, setRecuperado] = useState<Contenido | null>(null);
   const biblia = useBiblia();
+  /** Versículo que ve el público. Mientras tanto `vivo` recuerda por dónde iban las canciones. */
+  const [versiculo, setVersiculo] = useState<Contenido | null>(null);
   const [corrigiendo, setCorrigiendo] = useState<Posicion | null>(null);
   const guardado = useFondos();
   const { fondos } = guardado;
@@ -75,7 +77,8 @@ export default function Operador() {
   const fondo = buscarFondo(fondos, idDeFondo);
   /** Una canción puede recordar un fondo que ya se eliminó. */
   const fondoPropio = (c: Cancion | undefined) => fondos.find((f) => f.id === c?.fondo)?.id;
-  const abiertaEnVivo = cancion !== undefined && abierta === vivo?.cancion;
+  const cancionEnVivo = versiculo ? null : vivo;
+  const abiertaEnVivo = cancion !== undefined && abierta === cancionEnVivo?.cancion;
   const fondoDeAbierta = abiertaEnVivo ? fondo : buscarFondo(fondos, fondoPropio(cancion) ?? idDeFondo);
   const secciones = agrupar(cancion?.diapositivas ?? []);
   const buscado = simplificar(frase);
@@ -84,9 +87,10 @@ export default function Operador() {
   );
 
   const enVivo = buscarCancion(vivo?.cancion)?.diapositivas ?? [];
-  const siguiente = vivo ? enVivo[vivo.diapositiva + 1] : undefined;
+  const siguiente = cancionEnVivo ? enVivo[cancionEnVivo.diapositiva + 1] : undefined;
   const enPantalla = vivo ? enVivo[vivo.diapositiva] : undefined;
   const contenido: Contenido | null =
+    versiculo ??
     recuperado ??
     (vivo && enPantalla
       ? {
@@ -106,11 +110,15 @@ export default function Operador() {
       setNegro(guardada.negro);
       setSinLetra(guardada.sinLetra);
       setLogo(guardada.logo);
-      setRecuperado(guardada.contenido);
-      if (guardada.contenido) {
-        const { cancionId, diapositiva } = guardada.contenido.origen;
-        setVivo({ cancion: cancionId, diapositiva });
-        setAbierta(cancionId);
+      const origen = guardada.contenido?.origen;
+      if (origen?.tipo === 'versiculo') {
+        setVersiculo(guardada.contenido);
+        biblia.recuperar(origen);
+        setVista('biblia');
+      } else if (origen) {
+        setRecuperado(guardada.contenido);
+        setVivo({ cancion: origen.cancionId, diapositiva: origen.diapositiva });
+        setAbierta(origen.cancionId);
         setVista('cancion');
       }
     },
@@ -128,6 +136,8 @@ export default function Operador() {
       setFondo(fondoPropio(buscarCancion(posicion.cancion)) ?? idDeFondo);
     }
     setRecuperado(null);
+    setVersiculo(null);
+    biblia.soltar();
     setVivo(posicion);
   };
   /** Vuelve a la canción abierta, o a la vista vacía si no hay ninguna. */
@@ -157,9 +167,14 @@ export default function Operador() {
     setFecha(fechaDeHoy());
   }, []);
 
+  // Elegir un versículo lo proyecta. Al abrir otro capítulo no hay elegido y la pantalla sigue igual.
+  useEffect(() => {
+    if (biblia.proyectable) setVersiculo(biblia.proyectable);
+  }, [biblia.proyectable]);
+
   // La canción pudo cambiar en el editor: se busca dónde quedó lo que el público está viendo.
   useEffect(() => {
-    if (!recuperado || enVivo.length === 0) return;
+    if (recuperado?.origen.tipo !== 'cancion' || enVivo.length === 0) return;
     const { cancionId, diapositiva } = recuperado.origen;
     const texto = recuperado.lineas.join('\n');
     const iguales = enVivo.flatMap((d, i) => (d.lineas.join('\n') === texto ? [i] : []));
@@ -186,14 +201,14 @@ export default function Operador() {
         buscador.select();
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && vista !== 'biblia') {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
         // Van con Ctrl para que escribir nunca cambie la pantalla. Negro no usa la N:
         // el navegador reserva Ctrl+N y abriría otra ventana.
         const atajo = {
           b: () => setNegro(!negro),
           l: () => setSinLetra(!sinLetra),
           g: () => setLogo(!logo),
-          e: () => setCorrigiendo(vivo),
+          e: () => setCorrigiendo(cancionEnVivo),
           s: pasarASiguiente,
         }[tecla];
         if (!atajo) return;
@@ -212,6 +227,10 @@ export default function Operador() {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
 
       const mover = (paso: number) => {
+        if (versiculo) {
+          biblia.mover(paso);
+          return;
+        }
         if (enVivo.length === 0) return;
         setRecuperado(null);
         setVivo(
@@ -223,7 +242,6 @@ export default function Operador() {
         );
       };
       if (vista === 'biblia') {
-        // Lo que está en pantalla no se ve desde aquí: el teclado no debe cambiarlo a ciegas.
         if (tecla === 'arrowright' || tecla === 'arrowdown') biblia.mover(1);
         else if (tecla === 'arrowleft' || tecla === 'arrowup') biblia.mover(-1);
         else if (/^[\p{L}\d]$/u.test(e.key)) biblia.buscar(e.key.toUpperCase());
@@ -253,6 +271,81 @@ export default function Operador() {
   const nombreDeLista = fecha === hoy ? 'la lista de hoy' : 'la lista';
   const enCorreccion =
     corrigiendo && buscarCancion(corrigiendo.cancion)?.diapositivas[corrigiendo.diapositiva];
+
+  const botonesDeFondo = fondos.map((f) => (
+    <button
+      key={f.id}
+      title={f.nombre}
+      type="button"
+      aria-pressed={f === fondo}
+      onClick={() => setFondo(f.id)}
+      className={`min-w-0 overflow-hidden rounded-sm text-left text-[0.6875rem] font-semibold text-tenue aria-pressed:text-tinta ${
+        f === fondo ? 'ring-2 ring-tinta' : 'ring-1 ring-costura hover:ring-tenue'
+      }`}
+    >
+      <Escena lineas={[]} fondo={f} className="aspect-video" />
+      <span className="block truncate bg-panel px-1.5 py-0.5">{f.nombre}</span>
+    </button>
+  ));
+  /** Va en el panel derecho, y en la Biblia bajo el capítulo. */
+  const enPantallaAhora = (
+    <>
+      <div className={`${franja} border-t-0`}>
+        <h2 className="text-tinta">En pantalla</h2>
+        <p
+          role="status"
+          className={`ml-auto flex items-center gap-1.5 text-xs font-semibold ${
+            conectado && !sinServidor ? '' : 'rounded-sm bg-vivo px-2 py-0.5 text-barra'
+          }`}
+        >
+          {conectado && !sinServidor && <span className="size-2 rounded-full bg-emerald-400" />}
+          {sinServidor
+            ? 'Sin servidor'
+            : conectado
+              ? 'Proyector conectado'
+              : 'Sin proyector'}
+        </p>
+      </div>
+      <Escena
+        lineas={lineas}
+          pie={contenido?.pie}
+        fondo={fondo}
+        negro={negro}
+        logo={logo}
+        animado
+        className="aspect-video shrink-0"
+      />
+      <div className="grid shrink-0 grid-cols-4 gap-px border-y border-costura bg-costura">
+        <Control
+          icono={TRAZOS.negro}
+          nombre="Negro"
+          tecla="Ctrl+B"
+          activo={negro}
+          alPulsar={() => setNegro(!negro)}
+        />
+        <Control
+          icono={TRAZOS.sinLetra}
+          nombre="Sin letra"
+          tecla="Ctrl+L"
+          activo={sinLetra}
+          alPulsar={() => setSinLetra(!sinLetra)}
+        />
+        <Control
+          icono={TRAZOS.logo}
+          nombre="Logo"
+          tecla="Ctrl+G"
+          activo={logo}
+          alPulsar={() => setLogo(!logo)}
+        />
+        <Control
+          icono={TRAZOS.lapiz}
+          nombre="Corregir"
+          tecla="Ctrl+E"
+          alPulsar={() => setCorrigiendo(cancionEnVivo)}
+        />
+      </div>
+    </>
+  );
 
   return (
     <div
@@ -298,7 +391,16 @@ export default function Operador() {
       </header>
 
       {vista === 'biblia' ? (
-        <PanelDelCapitulo biblia={biblia} />
+        <PanelDelCapitulo biblia={biblia}>
+          {enPantallaAhora}
+          <div
+            role="group"
+            aria-label="Fondo"
+            className="grid shrink-0 auto-cols-[4.5rem] grid-flow-col gap-2 overflow-x-auto p-2"
+          >
+            {botonesDeFondo}
+          </div>
+        </PanelDelCapitulo>
       ) : (
         <aside className="flex min-h-0 flex-col bg-panel">
           <div className="space-y-2 p-3">
@@ -343,7 +445,7 @@ export default function Operador() {
             alCambiarLista={cambiarLista}
             biblioteca={biblioteca}
             abierta={vista === 'cancion' ? abierta : null}
-            enVivo={vivo?.cancion}
+            enVivo={cancionEnVivo?.cancion}
             alAbrir={abrir}
           />
           <Link
@@ -669,70 +771,22 @@ export default function Operador() {
       <aside
         className={`min-h-0 flex-col bg-lateral lg:overflow-y-auto ${vista === 'biblia' ? 'hidden' : 'flex'}`}
       >
-        <div className={`${franja} border-t-0`}>
-          <h2 className="text-tinta">En pantalla</h2>
-          <p
-            role="status"
-            className={`ml-auto flex items-center gap-1.5 text-xs font-semibold ${
-              conectado && !sinServidor ? '' : 'rounded-sm bg-vivo px-2 py-0.5 text-barra'
-            }`}
-          >
-            {conectado && !sinServidor && <span className="size-2 rounded-full bg-emerald-400" />}
-            {sinServidor
-              ? 'Sin servidor'
-              : conectado
-                ? 'Proyector conectado'
-                : 'Sin proyector'}
-          </p>
-        </div>
-        <Escena
-          lineas={lineas}
-          fondo={fondo}
-          negro={negro}
-          logo={logo}
-          animado
-          className="aspect-video shrink-0"
-        />
-        <div className="grid shrink-0 grid-cols-4 gap-px border-y border-costura bg-costura">
-          <Control
-            icono={TRAZOS.negro}
-            nombre="Negro"
-            tecla="Ctrl+B"
-            activo={negro}
-            alPulsar={() => setNegro(!negro)}
-          />
-          <Control
-            icono={TRAZOS.sinLetra}
-            nombre="Sin letra"
-            tecla="Ctrl+L"
-            activo={sinLetra}
-            alPulsar={() => setSinLetra(!sinLetra)}
-          />
-          <Control
-            icono={TRAZOS.logo}
-            nombre="Logo"
-            tecla="Ctrl+G"
-            activo={logo}
-            alPulsar={() => setLogo(!logo)}
-          />
-          <Control
-            icono={TRAZOS.lapiz}
-            nombre="Corregir"
-            tecla="Ctrl+E"
-            alPulsar={() => setCorrigiendo(vivo)}
-          />
-        </div>
+        {vista !== 'biblia' && enPantallaAhora}
 
         <section className="px-4 py-3">
           <h2 className="mb-1 text-xs font-semibold text-tenue">
             {siguiente
               ? `Sigue ${siguiente.seccion}`
-              : vivo
-                ? 'Fin de la canción'
-                : 'Elige una diapositiva para empezar'}
+              : versiculo
+                ? biblia.siguiente
+                  ? `Sigue el versículo ${biblia.siguiente.versiculo}`
+                  : 'Versículo de la Biblia'
+                : vivo
+                  ? 'Fin de la canción'
+                  : 'Elige una diapositiva para empezar'}
           </h2>
           <p className="min-h-11 leading-snug font-medium">
-            {siguiente?.lineas.map((l, i) => (
+            {(siguiente ?? (versiculo ? biblia.siguiente : undefined))?.lineas.map((l, i) => (
               <span key={i} className="block">
                 {l}
               </span>
@@ -743,21 +797,7 @@ export default function Operador() {
         <section>
           <h2 className={`${franja} text-tinta`}>Fondo</h2>
           <div className="grid max-h-52 grid-cols-4 gap-2 overflow-y-auto p-3">
-            {fondos.map((f) => (
-              <button
-                key={f.id}
-                title={f.nombre}
-                type="button"
-                aria-pressed={f === fondo}
-                onClick={() => setFondo(f.id)}
-                className={`min-w-0 overflow-hidden rounded-sm text-left text-[0.6875rem] font-semibold text-tenue aria-pressed:text-tinta ${
-                  f === fondo ? 'ring-2 ring-tinta' : 'ring-1 ring-costura hover:ring-tenue'
-                }`}
-              >
-                <Escena lineas={[]} fondo={f} className="aspect-video" />
-                <span className="block truncate bg-panel px-1.5 py-0.5">{f.nombre}</span>
-              </button>
-            ))}
+            {botonesDeFondo}
           </div>
         </section>
 

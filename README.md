@@ -43,6 +43,24 @@ Copiar un video a mano en la carpeta no lo agrega; hazlo desde **Fondos** en el 
 `GET /api/listas` devuelve todas. `PUT /api/listas/:fecha` deja la de ese día como se envíe y la crea si
 no existe.
 
+## Biblia
+
+| Versión | De dónde sale |
+| --- | --- |
+| RV1909, VBL | Completas en `apps/api/biblias/`. Funcionan sin internet |
+| NTV, LBLA, MSG | [API.Bible](https://api.bible), capítulo por capítulo. En la pantalla llevan "(API)" |
+
+Las de API.Bible necesitan una clave gratuita en `.env`, como `API_BIBLE_KEY`; sin ella no aparecen. Cada capítulo
+consultado queda guardado y se puede abrir sin internet. A los 15 días se intenta renovar y a los 30 se borra, como
+exigen sus condiciones. También exigen avisar cada consulta: se envía un identificador anónimo, sin datos de la iglesia.
+
+Elegir un versículo lo proyecta; abrir otro libro o capítulo no cambia la pantalla. Al cambiar de versión, el versículo
+proyectado también cambia. La cita y los derechos de autor salen en pequeño abajo a la izquierda.
+
+El repositorio es público: no agregues textos con derechos de autor, como la RVR1960 o la TLA.
+
+`GET /api/biblia/versiones` devuelve las disponibles y `GET /api/biblia/ntv/JOH/3`, un capítulo.
+
 ## Pantalla
 
 La API guarda en memoria lo que ve el público y lo envía al instante a cada `/proyector` abierto, en esta
@@ -80,7 +98,7 @@ Usa Docker completo o `pnpm dev`, no ambos: comparten puertos.
 
 ## Arquitectura de la API
 
-Cada contexto (`cancionero`, `fondos`, `eventos`, `proyeccion`) vive en `src/contextos/` con esta forma:
+Cada contexto (`cancionero`, `fondos`, `eventos`, `biblia`, `proyeccion`) vive en `src/contextos/` con esta forma:
 
 ```
 dominio/          modelo, eventos y puertos (interfaces de repositorios)

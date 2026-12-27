@@ -1,23 +1,23 @@
 'use client';
 
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   COLORES,
+  etiquetaDe,
   HISTORIAL_DE_EJEMPLO,
   interpretarPasaje,
   LIBROS,
   type Pasaje,
-  VERSIONES,
 } from './biblia';
 import { BuscadorDePasaje } from './buscador-de-pasaje';
-import { entrada } from './estilos';
+import { botonSecundario, entrada } from './estilos';
 import { Icono, TRAZOS } from './iconos';
 import type { useBiblia } from './use-biblia';
 
 type Biblia = ReturnType<typeof useBiblia>;
 
 /** Panel izquierdo: el texto del capítulo. Cada zona tiene su propio azul, de más vivo a más oscuro. */
-export function PanelDelCapitulo({ biblia }: { biblia: Biblia }) {
+export function PanelDelCapitulo({ biblia, children }: { biblia: Biblia; children: ReactNode }) {
   const { diapositivas, elegida, version, libro, capitulo } = biblia;
   const marcada = useRef<HTMLButtonElement>(null);
   const lista = useRef<HTMLOListElement>(null);
@@ -39,18 +39,18 @@ export function PanelDelCapitulo({ biblia }: { biblia: Biblia }) {
       <div
         role="group"
         aria-label="Versión"
-        className="flex gap-6 bg-[#142d60] px-5"
+        className="flex flex-wrap gap-x-5 bg-[#142d60] px-5"
       >
-        {VERSIONES.map((v) => (
+        {biblia.versiones.map((v) => (
           <button
             key={v.id}
             type="button"
-            title={v.nombre}
+            title={v.origen === 'api' ? `${v.nombre}. Necesita internet la primera vez` : v.nombre}
             aria-pressed={v === version}
             onClick={() => biblia.cambiarVersion(v)}
             className="h-10 border-y-2 border-transparent text-sm font-semibold text-celeste transition-colors duration-150 hover:text-white aria-pressed:border-b-celeste aria-pressed:text-white"
           >
-            {v.sigla}
+            {etiquetaDe(v)}
           </button>
         ))}
       </div>
@@ -60,6 +60,24 @@ export function PanelDelCapitulo({ biblia }: { biblia: Biblia }) {
         // La franja de los números llega hasta abajo aunque el capítulo sea corto.
         className="max-h-[60dvh] min-h-0 flex-1 overflow-y-auto bg-linear-to-r from-lateral from-[3.75rem] to-transparent to-[3.75rem] lg:max-h-none"
       >
+        {diapositivas.length === 0 && (
+          <li className="py-4 pr-5 pl-[4.75rem] text-sm text-tenue">
+            {biblia.error ? (
+              <div role="alert">
+                <p className="text-tinta">{biblia.error}</p>
+                <button
+                  type="button"
+                  onClick={biblia.reintentar}
+                  className={`${botonSecundario} mt-3`}
+                >
+                  Reintentar
+                </button>
+              </div>
+            ) : (
+              <p role="status">Cargando el capítulo…</p>
+            )}
+          </li>
+        )}
         {diapositivas.map((d, i) => {
           const esta = elegida?.versiculo === d.versiculo && elegida.parte === d.parte;
           return (
@@ -71,8 +89,11 @@ export function PanelDelCapitulo({ biblia }: { biblia: Biblia }) {
                 onClick={() => biblia.elegir(i)}
                 className="group flex w-full text-left text-base leading-normal text-tinta/85 -outline-offset-2 transition-colors duration-150 hover:bg-relieve/40 hover:text-tinta aria-pressed:bg-barra aria-pressed:text-white"
               >
-                <span className="w-[3.75rem] shrink-0 py-3 text-center text-xl leading-6 text-celeste tabular-nums group-aria-pressed:font-bold group-aria-pressed:text-vivo">
+                <span
+                  className={`${d.hasta > d.versiculo ? 'text-base' : 'text-xl'} w-[3.75rem] shrink-0 py-3 text-center leading-6 text-celeste tabular-nums group-aria-pressed:font-bold group-aria-pressed:text-vivo`}
+                >
                   {d.versiculo}
+                  {d.hasta > d.versiculo && `-${d.hasta}`}
                 </span>
                 <span className="min-w-0 flex-1 px-4 py-3">
                   {d.parte > 0 && '…'}
@@ -84,7 +105,10 @@ export function PanelDelCapitulo({ biblia }: { biblia: Biblia }) {
           );
         })}
       </ol>
-      <p className="bg-barra px-5 py-3 text-xs text-tenue">{version?.licencia}</p>
+      <p title={biblia.aviso} className="shrink-0 truncate bg-barra px-5 py-2 text-xs text-tenue">
+        {biblia.aviso}
+      </p>
+      {children}
     </aside>
   );
 }
@@ -190,10 +214,10 @@ export function SelectorDePasaje({ biblia, alCerrar }: { biblia: Biblia; alCerra
         />
         <Numeros
           titulo="Versículos"
-          cantidad={diapositivas.at(-1)?.versiculo ?? 0}
+          cantidad={diapositivas.at(-1)?.hasta ?? libro?.versiculos[capitulo - 1] ?? 0}
           elegido={elegida?.versiculo}
           clase="bg-[color-mix(in_oklab,var(--grupo),white_14%)] aria-pressed:bg-[color-mix(in_oklab,var(--grupo),black_60%)] aria-pressed:text-vivo"
-          alElegir={(n) => biblia.elegir(diapositivas.findIndex((d) => d.versiculo === n))}
+          alElegir={(n) => libro && biblia.abrir(libro, capitulo, n)}
         />
       </div>
     </main>

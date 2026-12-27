@@ -1,7 +1,10 @@
+import type { Pie } from './canal';
 import type { Fondo } from './fondos';
 
 interface Props {
   lineas: string[];
+  /** Cita y derechos de un versículo. Solo se ve junto a su texto. */
+  pie?: Pie;
   fondo: Fondo;
   negro?: boolean;
   /** Muestra el logo en lugar de la letra. */
@@ -21,6 +24,7 @@ function tamanoDeLetra(lineas: string[]): string {
 /** Lo que ve el público. Se usa igual en el proyector, la vista en vivo y las miniaturas. */
 export function Escena({
   lineas,
+  pie,
   fondo,
   negro = false,
   logo = false,
@@ -46,6 +50,12 @@ export function Escena({
               <span key={i}>{linea}</span>
             ))}
           </div>
+          {pie && !logo && lineas.length > 0 && (
+            <div className="pie">
+              <p className="pie-cita">{pie.cita}</p>
+              <p>{pie.aviso}</p>
+            </div>
+          )}
         </>
       )}
     </div>

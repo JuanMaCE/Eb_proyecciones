@@ -85,6 +85,27 @@ button:not(:disabled) {
   text-shadow: 0 0.2cqw 1.6cqw rgb(0 0 0 / 0.65);
 }
 
+/* Cita y derechos del versículo: legibles si se buscan, sin competir con el texto. */
+.pie {
+  position: absolute;
+  bottom: 2.4cqw;
+  left: 2.8cqw;
+  max-width: 40cqw;
+  text-align: left;
+  font-size: 0.95cqw;
+  line-height: 1.35;
+  color: rgb(255 255 255 / 0.6);
+  text-shadow: 0 0.1cqw 0.6cqw rgb(0 0 0 / 0.7);
+}
+
+.pie-cita {
+  margin-bottom: 0.3cqw;
+  font-size: 1.9cqw;
+  font-weight: 600;
+  line-height: 1.2;
+  color: rgb(255 255 255 / 0.85);
+}
+
 .logo-en-escena {
   position: absolute;
   inset: 0;

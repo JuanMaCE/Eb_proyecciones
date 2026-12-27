@@ -39,6 +39,13 @@ Lo que se hizo y lo que falta. Al resolver un pendiente, márcalo y anota la fec
 - [ ] Que un abogado revise `LICENSE.md`.
 - [ ] Permitir que cada iglesia ponga su propio logo en la proyección: hoy el botón Logo siempre muestra el de En Bendición.
 
+### Biblia
+
+- [ ] Historial real de versículos (el que se ve es de ejemplo) y pasajes en la lista del día.
+- [ ] RVR1960: formulario para la Sociedad Bíblica Americana (licensing@americanbible.org) preparado el 2026-12-24.
+- [ ] TLA: mensaje para Sociedades Bíblicas Unidas preparado el 2026-12-24.
+- [ ] Guardar una copia de los acuerdos de NTV, LBLA y MSG. En API.Bible se declaró que el uso es para servicios.
+
 ### Ideas a futuro
 
 - [ ] Compás de la canción (Jesús, Vengo a Ti es 6/8): la app no tiene dónde guardarlo.
@@ -54,3 +61,7 @@ Lo que se hizo y lo que falta. Al resolver un pendiente, márcalo y anota la fec
 - No se importaron las versiones cortas repetidas de A Quién Iré y Cuerdas de Amor.
 - Confirmado: "Aleluya al Rey" es de CFAMUSIC y `sin_titulo.txt` es "Vives en Mí" de Hillsong.
 - Campos separados de tono de mujer y de hombre (migración `0009`), con un recuadro de color propio en las listas.
+- Biblia con texto real (migración `0010`): RV1909 y VBL completas sin internet; NTV, LBLA y MSG por API.Bible, marcadas
+  con "(API)".
+- Los versículos se proyectan sobre el mismo fondo que las canciones, con la cita y los derechos en pequeño abajo a la
+  izquierda.

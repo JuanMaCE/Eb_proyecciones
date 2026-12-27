@@ -24,6 +24,7 @@ services:
       API_PORT: 3101
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       CARPETA_DE_ARCHIVOS: /files
+      API_BIBLE_KEY: ${API_BIBLE_KEY:-}
     # z: permiso que Fedora (SELinux) exige; en otros sistemas no hace nada.
     volumes: ["${CARPETA_DE_ARCHIVOS:-./files}:/files:z"]
     ports: ["${API_PORT:-3101}:3101"]

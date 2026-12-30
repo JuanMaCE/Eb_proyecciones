@@ -78,6 +78,13 @@
       "when": 1798154814144,
       "tag": "0010_biblia-capitulos",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798437874473,
+      "tag": "0011_hoja-de-listas",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,7 @@ import type { Contenido } from '@/maqueta/canal';
 import { Creditos } from '@/maqueta/creditos';
 import { type Cancion, type Diapositiva, fechaDeHoy, textoDeTonos } from '@/maqueta/datos';
 import { botonDeBarra, botonPrincipal, botonSecundario, entrada, franja } from '@/maqueta/estilos';
+import { ElegirFondo } from '@/maqueta/elegir-fondo';
 import { Escena } from '@/maqueta/escena';
 import { DialogoExportar } from '@/maqueta/exportar';
 import { buscarFondo, fondoInicial } from '@/maqueta/fondos';
@@ -100,8 +101,6 @@ export default function Operador() {
       : null);
   const lineas = sinLetra ? [] : (contenido?.lineas ?? []);
   const cancionSiguiente = lista[vivo ? lista.indexOf(vivo.cancion) + 1 : 0];
-  const siguienteAbierta =
-    vista === 'cancion' && cancionSiguiente !== undefined && cancionSiguiente === abierta;
 
   const { conectado, sinServidor } = useProyector(
     { contenido, fondoId: idDeFondo, negro, sinLetra, logo },
@@ -145,10 +144,11 @@ export default function Operador() {
     setBusqueda('');
     setVista('cancion');
   };
+  /** La abre y proyecta de una vez su primera diapositiva. */
   const pasarASiguiente = () => {
     if (cancionSiguiente === undefined) return;
-    if (siguienteAbierta) proyectar({ cancion: cancionSiguiente, diapositiva: 0 });
-    else abrir(cancionSiguiente);
+    abrir(cancionSiguiente);
+    proyectar({ cancion: cancionSiguiente, diapositiva: 0 });
   };
   const cambiarLista = (nueva: string[]) => planeadas.guardar(fecha, nueva);
   const alternarEnLista = (id: string) =>
@@ -272,22 +272,7 @@ export default function Operador() {
   const enCorreccion =
     corrigiendo && buscarCancion(corrigiendo.cancion)?.diapositivas[corrigiendo.diapositiva];
 
-  const botonesDeFondo = fondos.map((f) => (
-    <button
-      key={f.id}
-      title={f.nombre}
-      type="button"
-      aria-pressed={f === fondo}
-      onClick={() => setFondo(f.id)}
-      className={`min-w-0 overflow-hidden rounded-sm text-left text-[0.6875rem] font-semibold text-tenue aria-pressed:text-tinta ${
-        f === fondo ? 'ring-2 ring-tinta' : 'ring-1 ring-costura hover:ring-tenue'
-      }`}
-    >
-      <Escena lineas={[]} fondo={f} className="aspect-video" />
-      <span className="block truncate bg-panel px-1.5 py-0.5">{f.nombre}</span>
-    </button>
-  ));
-  /** Va en el panel derecho, y en la Biblia bajo el capítulo. */
+  /** Encabeza el panel derecho en todas las vistas. */
   const enPantallaAhora = (
     <>
       <div className={`${franja} border-t-0`}>
@@ -341,6 +326,8 @@ export default function Operador() {
           icono={TRAZOS.lapiz}
           nombre="Corregir"
           tecla="Ctrl+E"
+          // Solo se corrigen canciones: el texto bíblico no se edita.
+          bloqueado={cancionEnVivo === null}
           alPulsar={() => setCorrigiendo(cancionEnVivo)}
         />
       </div>
@@ -358,7 +345,7 @@ export default function Operador() {
       onDrop={(e) => e.preventDefault()}
       className={`cabina grid min-h-dvh grid-cols-[minmax(0,1fr)] gap-px bg-costura lg:h-dvh lg:grid-rows-[auto_minmax(0,1fr)] ${
         vista === 'biblia'
-          ? 'lg:grid-cols-[clamp(17rem,20vw,24rem)_minmax(0,1fr)]'
+          ? 'lg:grid-cols-[clamp(17rem,20vw,24rem)_minmax(0,1fr)_clamp(17rem,20vw,21rem)]'
           : 'lg:grid-cols-[17rem_minmax(0,1fr)_21rem]'
       }`}
     >
@@ -391,16 +378,7 @@ export default function Operador() {
       </header>
 
       {vista === 'biblia' ? (
-        <PanelDelCapitulo biblia={biblia}>
-          {enPantallaAhora}
-          <div
-            role="group"
-            aria-label="Fondo"
-            className="grid shrink-0 auto-cols-[4.5rem] grid-flow-col gap-2 overflow-x-auto p-2"
-          >
-            {botonesDeFondo}
-          </div>
-        </PanelDelCapitulo>
+        <PanelDelCapitulo biblia={biblia} />
       ) : (
         <aside className="flex min-h-0 flex-col bg-panel">
           <div className="space-y-2 p-3">
@@ -443,6 +421,9 @@ export default function Operador() {
             alCambiarFecha={setFecha}
             listas={listas}
             alCambiarLista={cambiarLista}
+            hoja={planeadas.hoja}
+            alElegirNombre={(nombre, id) => void planeadas.elegirNombre(nombre, id)}
+            alVolverALaHoja={() => void planeadas.volverALaHoja(fecha)}
             biblioteca={biblioteca}
             abierta={vista === 'cancion' ? abierta : null}
             enVivo={cancionEnVivo?.cancion}
@@ -640,7 +621,11 @@ export default function Operador() {
           </div>
 
           {/* Cada parte de la canción empieza en su propia fila, con su nombre encima. */}
-          <div className="min-h-0 flex-1 space-y-7 overflow-y-auto p-5">
+          <div
+            // La clave hace que cada canción se abra desde arriba, sin heredar la posición de la anterior.
+            key={cancion.id}
+            className="min-h-0 flex-1 space-y-7 overflow-y-auto p-5"
+          >
             {secciones.map((s, n) => (
               <section key={n} aria-label={s.nombre}>
                 <h3 className="mb-2.5 flex items-center gap-3 text-sm font-bold text-celeste after:h-px after:flex-1 after:bg-relieve">
@@ -767,11 +752,10 @@ export default function Operador() {
         </main>
       )}
 
-      {/* La Biblia usa todo el ancho: aquí solo hay controles de lo que está en pantalla. */}
       <aside
-        className={`min-h-0 flex-col bg-lateral lg:overflow-y-auto ${vista === 'biblia' ? 'hidden' : 'flex'}`}
+        className="flex min-h-0 flex-col bg-lateral lg:overflow-y-auto"
       >
-        {vista !== 'biblia' && enPantallaAhora}
+        {enPantallaAhora}
 
         <section className="px-4 py-3">
           <h2 className="mb-1 text-xs font-semibold text-tenue">
@@ -786,20 +770,19 @@ export default function Operador() {
                   : 'Elige una diapositiva para empezar'}
           </h2>
           <p className="min-h-11 leading-snug font-medium">
-            {(siguiente ?? (versiculo ? biblia.siguiente : undefined))?.lineas.map((l, i) => (
-              <span key={i} className="block">
-                {l}
-              </span>
-            ))}
+            {siguiente
+              ? siguiente.lineas.map((l, i) => (
+                  <span key={i} className="block">
+                    {l}
+                  </span>
+                ))
+              : versiculo && biblia.siguiente?.lineas.join(' ')}
           </p>
         </section>
 
-        <section>
-          <h2 className={`${franja} text-tinta`}>Fondo</h2>
-          <div className="grid max-h-52 grid-cols-4 gap-2 overflow-y-auto p-3">
-            {botonesDeFondo}
-          </div>
-        </section>
+        <div className="px-3 pb-3">
+          <ElegirFondo fondos={fondos} actual={fondo} alElegir={setFondo} />
+        </div>
 
         <div className="mt-auto space-y-2 border-t border-costura bg-barra/30 p-3">
           {cancionSiguiente === undefined ? (
@@ -815,7 +798,7 @@ export default function Operador() {
               <Icono trazo={TRAZOS.siguiente} className="size-4" />
               <span className="min-w-0 flex-1">
                 <span className="block text-xs opacity-80">
-                  {siguienteAbierta ? 'Proyectar canción' : 'Siguiente canción'}
+                  Proyectar siguiente canción
                 </span>
                 <span className="block truncate text-[0.9375rem] leading-5 font-semibold">
                   {buscarCancion(cancionSiguiente)?.titulo}
@@ -925,14 +908,16 @@ function Control(props: {
   nombre: string;
   tecla: string;
   activo?: boolean;
+  bloqueado?: boolean;
   alPulsar: () => void;
 }) {
   return (
     <button
       type="button"
       aria-pressed={props.activo}
+      disabled={props.bloqueado}
       onClick={props.alPulsar}
-      className="flex flex-col items-center gap-1 bg-lateral py-2 text-xs font-semibold -outline-offset-2 transition-colors duration-150 hover:bg-relieve aria-pressed:bg-vivo aria-pressed:text-barra"
+      className="flex flex-col items-center gap-1 bg-lateral py-2 text-xs font-semibold -outline-offset-2 transition-colors duration-150 enabled:hover:bg-relieve disabled:text-tenue/50 aria-pressed:bg-vivo aria-pressed:text-barra"
     >
       <Icono trazo={props.icono} />
       {props.nombre}

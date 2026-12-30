@@ -1,10 +1,12 @@
 'use client';
 
 import { useState } from 'react';
+import { AvisoDeHoja } from './aviso-de-hoja';
 import type { Cancion } from './datos';
 import { franja } from './estilos';
 import { Icono, TRAZOS } from './iconos';
 import { TonosDeFila } from './tonos';
+import type { EstadoDeHoja } from './use-listas';
 
 export const fechaLarga = (iso: string): string =>
   new Intl.DateTimeFormat('es', {
@@ -31,6 +33,9 @@ interface Props {
   alCambiarFecha: (fecha: string) => void;
   listas: Record<string, string[]>;
   alCambiarLista: (lista: string[]) => void;
+  hoja: EstadoDeHoja;
+  alElegirNombre: (nombre: string, cancionId: string) => void;
+  alVolverALaHoja: () => void;
   biblioteca: Cancion[];
   abierta: string | null;
   enVivo: string | undefined;
@@ -80,109 +85,118 @@ export function ListaDelDia(props: Props) {
         </label>
       </div>
 
-      <ol className="min-h-0 overflow-y-auto">
-        {lista.map((id, posicion) => {
-          const cancion = biblioteca.find((c) => c.id === id);
-          if (!cancion) return null;
-          return (
-            <li
-              key={id}
-              draggable
-              onDragStart={(e) => {
-                e.dataTransfer.effectAllowed = 'move';
-                setArrastrada(posicion);
-              }}
-              onDragOver={(e) => {
-                if (arrastrada === null) return;
-                e.preventDefault();
-                setDestino(posicion);
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                soltar();
-              }}
-              onDragEnd={() => {
-                setArrastrada(null);
-                setDestino(null);
-              }}
-              data-abierta={id === props.abierta}
-              className={`group flex items-center border-b border-costura/60 hover:bg-relieve/50 data-[abierta=true]:bg-zafiro ${
-                posicion === arrastrada ? 'opacity-40' : ''
-              } ${destino === posicion && arrastrada !== posicion ? 'ring-2 ring-white ring-inset' : ''}`}
-            >
-              <button
-                type="button"
-                aria-label={`Mover ${cancion.titulo}. Usa las flechas arriba y abajo`}
-                onKeyDown={(e) => {
-                  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-                  e.preventDefault();
-                  // Que la flecha no cambie también la diapositiva en pantalla.
-                  e.stopPropagation();
-                  mover(posicion, posicion + (e.key === 'ArrowUp' ? -1 : 1));
+      <div className="min-h-0 overflow-y-auto">
+        <AvisoDeHoja
+          fecha={fecha}
+          hoja={props.hoja}
+          alCambiarFecha={props.alCambiarFecha}
+          alElegir={props.alElegirNombre}
+          alVolverALaHoja={props.alVolverALaHoja}
+        />
+        <ol>
+          {lista.map((id, posicion) => {
+            const cancion = biblioteca.find((c) => c.id === id);
+            if (!cancion) return null;
+            return (
+              <li
+                key={id}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.effectAllowed = 'move';
+                  setArrastrada(posicion);
                 }}
-                className="self-stretch pr-0.5 pl-2 opacity-40 hover:opacity-100 focus-visible:opacity-100"
+                onDragOver={(e) => {
+                  if (arrastrada === null) return;
+                  e.preventDefault();
+                  setDestino(posicion);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  soltar();
+                }}
+                onDragEnd={() => {
+                  setArrastrada(null);
+                  setDestino(null);
+                }}
+                data-abierta={id === props.abierta}
+                className={`group flex items-center border-b border-costura/60 hover:bg-relieve/50 data-[abierta=true]:bg-zafiro ${
+                  posicion === arrastrada ? 'opacity-40' : ''
+                } ${destino === posicion && arrastrada !== posicion ? 'ring-2 ring-white ring-inset' : ''}`}
               >
-                <Icono trazo={TRAZOS.asa} className="size-4 cursor-grab" />
-              </button>
-              <button
-                type="button"
-                aria-current={id === props.abierta}
-                onClick={() => props.alAbrir(id)}
-                className="flex min-w-0 flex-1 items-center gap-2.5 py-1.5 pr-3 pl-1 text-left -outline-offset-2"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[0.9375rem] leading-5 font-medium">
-                    {cancion.titulo}
+                <button
+                  type="button"
+                  aria-label={`Mover ${cancion.titulo}. Usa las flechas arriba y abajo`}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+                    e.preventDefault();
+                    // Que la flecha no cambie también la diapositiva en pantalla.
+                    e.stopPropagation();
+                    mover(posicion, posicion + (e.key === 'ArrowUp' ? -1 : 1));
+                  }}
+                  className="self-stretch pr-0.5 pl-2 opacity-40 hover:opacity-100 focus-visible:opacity-100"
+                >
+                  <Icono trazo={TRAZOS.asa} className="size-4 cursor-grab" />
+                </button>
+                <button
+                  type="button"
+                  aria-current={id === props.abierta}
+                  onClick={() => props.alAbrir(id)}
+                  className="flex min-w-0 flex-1 items-center gap-2.5 py-1.5 pr-3 pl-1 text-left -outline-offset-2"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[0.9375rem] leading-5 font-medium">
+                      {cancion.titulo}
+                    </span>
+                    <span className="block truncate text-xs leading-4 opacity-75">
+                      {cancion.autor}
+                    </span>
                   </span>
-                  <span className="block truncate text-xs leading-4 opacity-75">
-                    {cancion.autor}
-                  </span>
-                </span>
-                {id === props.enVivo && (
-                  <span
-                    role="img"
-                    aria-label="En pantalla"
-                    className="size-2 rounded-full bg-vivo ring-2 ring-costura/50"
-                  />
-                )}
-                <TonosDeFila cancion={cancion} />
-              </button>
-            </li>
-          );
-        })}
-      </ol>
+                  {id === props.enVivo && (
+                    <span
+                      role="img"
+                      aria-label="En pantalla"
+                      className="size-2 rounded-full bg-vivo ring-2 ring-costura/50"
+                    />
+                  )}
+                  <TonosDeFila cancion={cancion} />
+                </button>
+              </li>
+            );
+          })}
+        </ol>
 
-      {props.estado === 'cargando' && <p className="p-3 text-sm text-tenue">Cargando lista…</p>}
-      {props.estado === 'sin-cargar' && (
-        <p role="alert" className="p-3 text-sm text-tenue">
-          No se pudo cargar la lista.{' '}
-          <button
-            type="button"
-            onClick={props.alReintentar}
-            className="font-semibold text-tinta underline"
-          >
-            Reintentar
-          </button>
-        </p>
-      )}
-      {props.estado === 'lista' && lista.length === 0 && (
-        <div className="space-y-2 p-3 text-sm">
-          <p className="text-tenue">
-            Esta lista está vacía. Agrega canciones{anteriores.length > 0 && ' o repite una lista'}.
-          </p>
-          {anteriores.map((f) => (
+        {props.estado === 'cargando' && <p className="p-3 text-sm text-tenue">Cargando lista…</p>}
+        {props.estado === 'sin-cargar' && (
+          <p role="alert" className="p-3 text-sm text-tenue">
+            No se pudo cargar la lista.{' '}
             <button
-              key={f}
               type="button"
-              onClick={() => alCambiarLista([...(listas[f] ?? [])])}
-              className="block w-full rounded-md bg-relieve px-3 py-2 text-left shadow-filo hover:bg-zafiro"
+              onClick={props.alReintentar}
+              className="font-semibold text-tinta underline"
             >
-              <span className="block font-medium">Repetir la del {fechaLarga(f)}</span>
-              <span className="block text-sm text-tenue">{listas[f]?.length} canciones</span>
+              Reintentar
             </button>
-          ))}
-        </div>
-      )}
+          </p>
+        )}
+        {props.estado === 'lista' && lista.length === 0 && (
+          <div className="space-y-2 p-3 text-sm">
+            <p className="text-tenue">
+              Esta lista está vacía. Agrega canciones{anteriores.length > 0 && ' o repite una lista'}.
+            </p>
+            {anteriores.map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => alCambiarLista([...(listas[f] ?? [])])}
+                className="block w-full rounded-md bg-relieve px-3 py-2 text-left shadow-filo hover:bg-zafiro"
+              >
+                <span className="block font-medium">Repetir la del {fechaLarga(f)}</span>
+                <span className="block text-sm text-tenue">{listas[f]?.length} canciones</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

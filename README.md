@@ -43,6 +43,11 @@ Copiar un video a mano en la carpeta no lo agrega; hazlo desde **Fondos** en el 
 `GET /api/listas` devuelve todas. `PUT /api/listas/:fecha` deja la de ese día como se envíe y la crea si
 no existe.
 
+Con el enlace de una hoja de Google en `HOJA_DE_LISTAS` (`.env`), las listas se arman solas mientras el operador está
+abierto: `POST /api/listas/hoja` lee todas las pestañas que tengan las columnas FECHA y LISTADO DE CANTOS. Avisa las
+canciones que no encuentra y no toca fechas pasadas ni listas cambiadas a mano. La hoja debe estar compartida como
+"cualquier persona con el enlace".
+
 ## Biblia
 
 | Versión | De dónde sale |
@@ -55,7 +60,7 @@ consultado queda guardado y se puede abrir sin internet. A los 15 días se inten
 exigen sus condiciones. También exigen avisar cada consulta: se envía un identificador anónimo, sin datos de la iglesia.
 
 Elegir un versículo lo proyecta; abrir otro libro o capítulo no cambia la pantalla. Al cambiar de versión, el versículo
-proyectado también cambia. La cita y los derechos de autor salen en pequeño abajo a la izquierda.
+proyectado también cambia. La cita sale en negrita sobre el texto y los derechos de autor, en pequeño abajo a la izquierda.
 
 El repositorio es público: no agregues textos con derechos de autor, como la RVR1960 o la TLA.
 

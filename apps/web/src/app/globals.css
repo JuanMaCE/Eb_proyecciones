@@ -85,7 +85,15 @@ button:not(:disabled) {
   text-shadow: 0 0.2cqw 1.6cqw rgb(0 0 0 / 0.65);
 }
 
-/* Cita y derechos del versículo: legibles si se buscan, sin competir con el texto. */
+/* La cita va sobre el versículo, siempre del mismo tamaño aunque el texto se reduzca. */
+.cita {
+  margin-bottom: 1.6cqw;
+  font-size: 3.8cqw;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+/* Derechos del versículo: legibles si se buscan, sin competir con el texto. */
 .pie {
   position: absolute;
   bottom: 2.4cqw;
@@ -96,14 +104,6 @@ button:not(:disabled) {
   line-height: 1.35;
   color: rgb(255 255 255 / 0.6);
   text-shadow: 0 0.1cqw 0.6cqw rgb(0 0 0 / 0.7);
-}
-
-.pie-cita {
-  margin-bottom: 0.3cqw;
-  font-size: 1.9cqw;
-  font-weight: 600;
-  line-height: 1.2;
-  color: rgb(255 255 255 / 0.85);
 }
 
 .logo-en-escena {

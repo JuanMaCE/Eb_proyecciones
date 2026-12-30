@@ -1,6 +1,6 @@
 'use client';
 
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import {
   COLORES,
   etiquetaDe,
@@ -17,7 +17,7 @@ import type { useBiblia } from './use-biblia';
 type Biblia = ReturnType<typeof useBiblia>;
 
 /** Panel izquierdo: el texto del capítulo. Cada zona tiene su propio azul, de más vivo a más oscuro. */
-export function PanelDelCapitulo({ biblia, children }: { biblia: Biblia; children: ReactNode }) {
+export function PanelDelCapitulo({ biblia }: { biblia: Biblia }) {
   const { diapositivas, elegida, version, libro, capitulo } = biblia;
   const marcada = useRef<HTMLButtonElement>(null);
   const lista = useRef<HTMLOListElement>(null);
@@ -108,7 +108,6 @@ export function PanelDelCapitulo({ biblia, children }: { biblia: Biblia; childre
       <p title={biblia.aviso} className="shrink-0 truncate bg-barra px-5 py-2 text-xs text-tenue">
         {biblia.aviso}
       </p>
-      {children}
     </aside>
   );
 }
@@ -135,7 +134,7 @@ export function SelectorDePasaje({ biblia, alCerrar }: { biblia: Biblia; alCerra
           className="flex h-9 items-center gap-2 rounded-md px-3 text-sm font-semibold text-tenue transition-colors duration-150 hover:bg-relieve hover:text-tinta aria-expanded:bg-relieve aria-expanded:text-tinta"
         >
           <Icono trazo={TRAZOS.historial} className="size-4" />
-          Historial
+          <span className="max-xl:sr-only">Historial</span>
         </button>
         <button
           type="button"
@@ -194,7 +193,7 @@ export function SelectorDePasaje({ biblia, alCerrar }: { biblia: Biblia; alCerra
             className={`${celda} content-center bg-(--grupo) px-1 py-1.5 aria-pressed:bg-[color-mix(in_oklab,var(--grupo),black_45%)]`}
           >
             <span className="text-xl leading-6 font-semibold">{l.abreviatura}</span>
-            <span className="w-full truncate text-center text-[0.6875rem] leading-4 font-medium">
+            <span className="w-full truncate text-center text-[0.6875rem] leading-4 font-medium lg:max-xl:hidden">
               {l.nombre}
             </span>
           </button>
@@ -225,7 +224,7 @@ export function SelectorDePasaje({ biblia, alCerrar }: { biblia: Biblia; alCerra
 }
 
 /** Ancho entre alto del espacio de los números en una pantalla de escritorio. */
-const PROPORCION = 1.8;
+const PROPORCION = 1.4;
 
 /** Columnas con las que las celdas quedan algo más anchas que altas y sobra poco espacio. */
 function columnasPara(cantidad: number): number {
@@ -253,36 +252,42 @@ function Numeros(props: {
   const sobran = columnas * filas - props.cantidad;
 
   return (
-    <section aria-label={props.titulo} className="min-h-0 lg:[container-type:size]">
-      <div
-        style={
-          {
-            '--columnas': columnas,
-            '--filas': filas,
-            '--letra': `clamp(0.8125rem, min(${42 / columnas}cqw, ${50 / filas}cqh), 3rem)`,
-          } as CSSProperties
-        }
-        className="grid auto-rows-[2.75rem] grid-cols-[repeat(auto-fill,minmax(3rem,1fr))] gap-px text-lg lg:h-full lg:auto-rows-auto lg:grid-cols-[repeat(var(--columnas),minmax(0,1fr))] lg:grid-rows-[repeat(var(--filas),minmax(0,1fr))] lg:text-(length:--letra)"
-      >
-        {Array.from({ length: props.cantidad }, (_, i) => i + 1).map((n) => (
-          <button
-            key={n}
-            type="button"
-            aria-label={`${props.titulo.slice(0, -1)} ${n}`}
-            aria-pressed={n === props.elegido}
-            onClick={() => props.alElegir(n)}
-            className={`${celda} ${props.clase} leading-none font-semibold tabular-nums`}
-          >
-            {n}
-          </button>
-        ))}
-        {sobran > 0 && (
-          <span
-            aria-hidden
-            style={{ gridColumn: `span ${sobran}` }}
-            className={`${props.clase} hidden lg:block`}
-          />
-        )}
+    <section aria-label={props.titulo} className="flex min-h-0 flex-col">
+      <h2 className="flex h-8 shrink-0 items-center justify-between bg-cabecera px-3 text-[0.8125rem] font-semibold text-celeste">
+        {props.titulo}
+        <span className="font-medium text-tenue tabular-nums">{props.cantidad}</span>
+      </h2>
+      <div className="min-h-0 flex-1 lg:[container-type:size]">
+        <div
+          style={
+            {
+              '--columnas': columnas,
+              '--filas': filas,
+              '--letra': `clamp(0.8125rem, min(${42 / columnas}cqw, ${50 / filas}cqh), 2.25rem)`,
+            } as CSSProperties
+          }
+          className="grid auto-rows-[2.75rem] grid-cols-[repeat(auto-fill,minmax(3rem,1fr))] gap-px text-lg lg:h-full lg:auto-rows-auto lg:grid-cols-[repeat(var(--columnas),minmax(0,1fr))] lg:grid-rows-[repeat(var(--filas),minmax(0,1fr))] lg:text-(length:--letra)"
+        >
+          {Array.from({ length: props.cantidad }, (_, i) => i + 1).map((n) => (
+            <button
+              key={n}
+              type="button"
+              aria-label={`${props.titulo.slice(0, -1)} ${n}`}
+              aria-pressed={n === props.elegido}
+              onClick={() => props.alElegir(n)}
+              className={`${celda} ${props.clase} leading-none font-semibold tabular-nums`}
+            >
+              {n}
+            </button>
+          ))}
+          {sobran > 0 && (
+            <span
+              aria-hidden
+              style={{ gridColumn: `span ${sobran}` }}
+              className={`${props.clase} hidden lg:block`}
+            />
+          )}
+        </div>
       </div>
     </section>
   );
@@ -317,7 +322,7 @@ function IrAPasaje({ alIr }: { alIr: (pasaje: Pasaje) => void }) {
         autoComplete="off"
         value={texto}
         onChange={(e) => setTexto(e.target.value)}
-        className={`${entrada} h-9 w-full pr-56 pl-8 text-sm`}
+        className={`${entrada} h-9 w-full min-w-0 pr-16 pl-8 xl:pr-56 text-sm`}
       />
       <span
         id="ayuda-pasaje"

@@ -7,7 +7,7 @@ export interface OrigenDeVersiculo {
   parte: number;
 }
 
-/** Lo que va en pequeño junto a un versículo: "Juan 3:16 · NTV" y los derechos de autor. */
+/** Lo que acompaña a un versículo: "Juan 3:16 · NTV" encima y los derechos de autor al pie. */
 export interface Pie {
   cita: string;
   aviso: string;

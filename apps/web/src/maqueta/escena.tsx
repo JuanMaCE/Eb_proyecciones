@@ -32,6 +32,8 @@ export function Escena({
   miniatura = false,
   className = '',
 }: Props) {
+  const conPie = !logo && lineas.length > 0 ? pie : undefined;
+
   return (
     <div className={`escena ${className}`}>
       {!negro && (
@@ -42,20 +44,16 @@ export function Escena({
           )}
           {/* La clave reinicia solo la letra; el fondo sigue sin cortes. */}
           <div
-            key={lineas.join('|')}
+            key={[conPie?.cita, ...lineas].join('|')}
             className={`letra ${animado ? 'letra-entra' : ''} ${miniatura ? 'letra-miniatura' : ''}`}
             style={miniatura ? undefined : { fontSize: tamanoDeLetra(lineas) }}
           >
+            {conPie && <strong className="cita">{conPie.cita}</strong>}
             {(logo ? [] : lineas).map((linea, i) => (
               <span key={i}>{linea}</span>
             ))}
           </div>
-          {pie && !logo && lineas.length > 0 && (
-            <div className="pie">
-              <p className="pie-cita">{pie.cita}</p>
-              <p>{pie.aviso}</p>
-            </div>
-          )}
+          {conPie && <p className="pie">{conPie.aviso}</p>}
         </>
       )}
     </div>
